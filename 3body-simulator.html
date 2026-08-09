@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OSVA 3-Body Simulator: Sun-Earth-Moon Helix</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #0f0f1e 100%);
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #header {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px 20px;
+            border-bottom: 2px solid #4CAF50;
+        }
+        
+        h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+            color: #4CAF50;
+        }
+        
+        .subtitle {
+            font-size: 14px;
+            color: #aaa;
+        }
+        
+        #canvas-container {
+            flex: 1;
+            position: relative;
+            background: #000;
+        }
+        
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #4CAF50;
+            min-width: 280px;
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 12px;
+            color: #aaa;
+        }
+        
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+            margin-bottom: 10px;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #45a049;
+        }
+        
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+        }
+        
+        input[type="checkbox"] {
+            margin-right: 5px;
+        }
+        
+        .stats {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #4CAF50;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        
+        .stats-row {
+            margin-bottom: 5px;
+        }
+        
+        .value {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        
+        #export-status {
+            color: #4CAF50;
+            font-size: 12px;
+            margin-top: 10px;
+            min-height: 20px;
+        }
+        
+        .legend {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #4CAF50;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="header">
+            <h1>🌀 OSVA 3-Body Helix Simulator</h1>
+            <div class="subtitle">Sun-Earth-Moon System | Galactic Reference Frame | Real OSVA Forces</div>
+        </div>
+        
+        <div id="canvas-container">
+            <canvas id="canvas"></canvas>
+            
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #FFD700;"></div>
+                    <span>Sun (moving at 220 km/s)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #4169E1;"></div>
+                    <span>Earth (helix around Sun)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #C0C0C0;"></div>
+                    <span>Moon (nested helix)</span>
+                </div>
+            </div>
+            
+            <div id="controls">
+                <div class="control-group">
+                    <button id="startBtn">▶ Start Simulation</button>
+                    <button id="pauseBtn" disabled>⏸ Pause</button>
+                    <button id="resetBtn">↻ Reset</button>
+                </div>
+                
+                <div class="control-group">
+                    <label>Simulation Speed: <span id="speedValue">1x</span></label>
+                    <input type="range" id="speedSlider" min="0.1" max="10" step="0.1" value="1">
+                </div>
+                
+                <div class="control-group">
+                    <label>Trail Length: <span id="trailValue">500</span></label>
+                    <input type="range" id="trailSlider" min="50" max="2000" step="50" value="500">
+                </div>
+                
+                <div class="control-group">
+                    <label>Zoom: <span id="zoomValue">1.0x</span></label>
+                    <input type="range" id="zoomSlider" min="0.3" max="3" step="0.1" value="1">
+                </div>
+                
+                <div class="control-group">
+                    <label>
+                        <input type="checkbox" id="showOrbitsCheck" checked>
+                        Show Orbital Circles
+                    </label>
+                    <label>
+                        <input type="checkbox" id="showLabelsCheck" checked>
+                        Show Labels
+                    </label>
+                    <label>
+                        <input type="checkbox" id="osvaCheck" checked>
+                        OSVA Forces Active
+                    </label>
+                </div>
+                
+                <div class="control-group">
+                    <button id="exportBtn">💾 Export Data (CSV)</button>
+                    <div id="export-status"></div>
+                </div>
+            </div>
+            
+            <div class="stats">
+                <div class="stats-row">Time: <span class="value" id="timeValue">0.00</span> years</div>
+                <div class="stats-row">Orbits: <span class="value" id="orbitsValue">0.0</span></div>
+                <div class="stats-row">Moon Orbits: <span class="value" id="moonOrbitsValue">0.0</span></div>
+                <div class="stats-row">Points Logged: <span class="value" id="pointsValue">0</span></div>
+                <div class="stats-row">Energy Error: <span class="value" id="energyValue">0.00%</span></div>
+                <div class="stats-row">FPS: <span class="value" id="fpsValue">60</span></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ====================================================================
+        // OSVA 3-BODY SIMULATOR
+        // Sun-Earth-Moon with Helix Trails in Galactic Reference Frame
+        // ====================================================================
+
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Physical constants
+        const AU = 1.496e11; // meters
+        const G = 6.674e-11; // m³/kg/s²
+        const YEAR = 365.25 * 24 * 3600; // seconds
+        const MONTH = 27.32 * 24 * 3600; // Moon orbital period
+        
+        // Sun's galactic velocity
+        const V_SUN_GALACTIC = 220e3; // m/s
+        
+        // OSVA parameters
+        const K_PHI = Math.tan(7.71 * Math.PI / 180); // Earth's pitch angle
+        const PHI_THRESHOLD = 1e15;
+        
+        // Bodies data
+        const bodies = {
+            sun: {
+                mass: 1.989e30,
+                radius: 20, // display radius
+                color: '#FFD700',
+                pos: { x: 0, y: 0, z: 0 },
+                vel: { x: V_SUN_GALACTIC, y: 0, z: 0 },
+                trail: [],
+            },
+            earth: {
+                mass: 5.972e24,
+                radius: 10,
+                color: '#4169E1',
+                pos: { x: AU, y: 0, z: 0 },
+                vel: { x: V_SUN_GALACTIC, y: 29.79e3, z: 0 },
+                trail: [],
+                angle: 0,
+            },
+            moon: {
+                mass: 7.342e22,
+                radius: 5,
+                color: '#C0C0C0',
+                pos: { x: AU + 384400e3, y: 0, z: 0 },
+                vel: { x: V_SUN_GALACTIC, y: 29.79e3 + 1.022e3, z: 0 },
+                trail: [],
+                angle: 0,
+            }
+        };
+        
+        // Simulation state
+        let time = 0;
+        let dt = 3600 * 6; // 6 hour timestep
+        let speed = 1;
+        let running = false;
+        let zoom = 1;
+        let trailLength = 500;
+        let showOrbits = true;
+        let showLabels = true;
+        let osvaActive = true;
+        
+        // Data logging
+        let dataPoints = [];
+        let logInterval = 100; // Log every N steps
+        let stepCount = 0;
+        
+        // Initial energy for conservation check
+        let initialEnergy = null;
+        
+        // FPS tracking
+        let lastFrameTime = Date.now();
+        let fps = 60;
+        
+        // Resize canvas
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+        
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        
+        // ====================================================================
+        // PHYSICS FUNCTIONS
+        // ====================================================================
+        
+        function calculateGravity(body1, body2) {
+            const dx = body2.pos.x - body1.pos.x;
+            const dy = body2.pos.y - body1.pos.y;
+            const dz = body2.pos.z - body1.pos.z;
+            
+            const r = Math.sqrt(dx*dx + dy*dy + dz*dz);
+            
+            if (r < 1e6) return { x: 0, y: 0, z: 0 }; // Avoid singularity
+            
+            const F = G * body1.mass * body2.mass / (r * r);
+            const Fx = F * dx / r;
+            const Fy = F * dy / r;
+            const Fz = F * dz / r;
+            
+            return { x: Fx, y: Fy, z: Fz };
+        }
+        
+        function calculateOSVA(body1, body2) {
+            if (!osvaActive) return { x: 0, y: 0, z: 0 };
+            
+            const dvx = body1.vel.x - body2.vel.x;
+            const dvy = body1.vel.y - body2.vel.y;
+            const dvz = body1.vel.z - body2.vel.z;
+            
+            const v_rel = Math.sqrt(dvx*dvx + dvy*dvy + dvz*dvz);
+            
+            if (v_rel < 1) return { x: 0, y: 0, z: 0 };
+            
+            const phi = K_PHI * v_rel * v_rel;
+            
+            if (phi > PHI_THRESHOLD) return { x: 0, y: 0, z: 0 };
+            
+            // F_phi = -phi * v_rel (damping)
+            const scale = -phi * 1e-10; // Scale for numerical stability
+            
+            return {
+                x: scale * dvx / v_rel,
+                y: scale * dvy / v_rel,
+                z: scale * dvz / v_rel
+            };
+        }
+        
+        function calculateEnergy() {
+            let E = 0;
+            
+            // Kinetic energy
+            for (const name in bodies) {
+                const body = bodies[name];
+                const v2 = body.vel.x**2 + body.vel.y**2 + body.vel.z**2;
+                E += 0.5 * body.mass * v2;
+            }
+            
+            // Potential energy
+            const bodyNames = Object.keys(bodies);
+            for (let i = 0; i < bodyNames.length; i++) {
+                for (let j = i + 1; j < bodyNames.length; j++) {
+                    const b1 = bodies[bodyNames[i]];
+                    const b2 = bodies[bodyNames[j]];
+                    
+                    const dx = b2.pos.x - b1.pos.x;
+                    const dy = b2.pos.y - b1.pos.y;
+                    const dz = b2.pos.z - b1.pos.z;
+                    const r = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                    
+                    if (r > 1e6) {
+                        E -= G * b1.mass * b2.mass / r;
+                    }
+                }
+            }
+            
+            return E;
+        }
+        
+        function updatePhysics() {
+            const bodyNames = Object.keys(bodies);
+            const forces = {};
+            
+            // Initialize forces
+            for (const name of bodyNames) {
+                forces[name] = { x: 0, y: 0, z: 0 };
+            }
+            
+            // Calculate pairwise forces
+            for (let i = 0; i < bodyNames.length; i++) {
+                for (let j = i + 1; j < bodyNames.length; j++) {
+                    const name1 = bodyNames[i];
+                    const name2 = bodyNames[j];
+                    const body1 = bodies[name1];
+                    const body2 = bodies[name2];
+                    
+                    // Gravity
+                    const F_grav = calculateGravity(body1, body2);
+                    forces[name1].x += F_grav.x;
+                    forces[name1].y += F_grav.y;
+                    forces[name1].z += F_grav.z;
+                    forces[name2].x -= F_grav.x;
+                    forces[name2].y -= F_grav.y;
+                    forces[name2].z -= F_grav.z;
+                    
+                    // OSVA (skip Sun-X interactions for simplicity)
+                    if (name1 !== 'sun' && name2 !== 'sun') {
+                        const F_osva = calculateOSVA(body1, body2);
+                        forces[name1].x += F_osva.x;
+                        forces[name1].y += F_osva.y;
+                        forces[name1].z += F_osva.z;
+                        forces[name2].x -= F_osva.x;
+                        forces[name2].y -= F_osva.y;
+                        forces[name2].z -= F_osva.z;
+                    }
+                }
+            }
+            
+            // Update velocities and positions (Euler integration)
+            for (const name of bodyNames) {
+                const body = bodies[name];
+                
+                if (name === 'sun') {
+                    // Sun moves at constant galactic velocity
+                    body.pos.x += body.vel.x * dt;
+                    continue;
+                }
+                
+                const force = forces[name];
+                const ax = force.x / body.mass;
+                const ay = force.y / body.mass;
+                const az = force.z / body.mass;
+                
+                // Update velocity
+                body.vel.x += ax * dt;
+                body.vel.y += ay * dt;
+                body.vel.z += az * dt;
+                
+                // Update position
+                body.pos.x += body.vel.x * dt;
+                body.pos.y += body.vel.y * dt;
+                body.pos.z += body.vel.z * dt;
+                
+                // Update angle (for orbit counting)
+                const dx = body.pos.x - bodies.sun.pos.x;
+                const dy = body.pos.y - bodies.sun.pos.y;
+                const newAngle = Math.atan2(dy, dx);
+                
+                if (name === 'earth') {
+                    body.angle = newAngle;
+                } else if (name === 'moon') {
+                    body.angle = newAngle;
+                }
+                
+                // Add to trail
+                body.trail.push({
+                    x: body.pos.x,
+                    y: body.pos.y,
+                    z: body.pos.z
+                });
+                
+                if (body.trail.length > trailLength) {
+                    body.trail.shift();
+                }
+            }
+            
+            time += dt;
+            stepCount++;
+            
+            // Log data periodically
+            if (stepCount % logInterval === 0) {
+                logDataPoint();
+            }
+            
+            // Calculate energy error
+            if (initialEnergy === null) {
+                initialEnergy = calculateEnergy();
+            }
+        }
+        
+        function logDataPoint() {
+            dataPoints.push({
+                time: time / YEAR,
+                sun_x: bodies.sun.pos.x / AU,
+                sun_y: bodies.sun.pos.y / AU,
+                sun_z: bodies.sun.pos.z / AU,
+                earth_x: bodies.earth.pos.x / AU,
+                earth_y: bodies.earth.pos.y / AU,
+                earth_z: bodies.earth.pos.z / AU,
+                moon_x: bodies.moon.pos.x / AU,
+                moon_y: bodies.moon.pos.y / AU,
+                moon_z: bodies.moon.pos.z / AU,
+                earth_vx: bodies.earth.vel.x / 1000,
+                earth_vy: bodies.earth.vel.y / 1000,
+                earth_vz: bodies.earth.vel.z / 1000,
+            });
+        }
+        
+        // ====================================================================
+        // RENDERING
+        // ====================================================================
+        
+        function render() {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Transform to galactic reference (centered on Sun)
+            ctx.save();
+            ctx.translate(canvas.width * 0.2, canvas.height / 2);
+            
+            const scale = (canvas.height / (4 * AU)) * zoom;
+            
+            // Draw orbital circles
+            if (showOrbits) {
+                // Earth orbit
+                ctx.strokeStyle = 'rgba(65, 105, 225, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(
+                    (bodies.sun.pos.x - bodies.sun.pos.x) * scale,
+                    0,
+                    AU * scale,
+                    0,
+                    2 * Math.PI
+                );
+                ctx.stroke();
+                
+                // Moon orbit (around Earth)
+                ctx.strokeStyle = 'rgba(192, 192, 192, 0.3)';
+                ctx.beginPath();
+                const earthScreenX = (bodies.earth.pos.x - bodies.sun.pos.x) * scale;
+                const earthScreenY = (bodies.earth.pos.y - bodies.sun.pos.y) * scale;
+                ctx.arc(earthScreenX, earthScreenY, 384400e3 * scale, 0, 2 * Math.PI);
+                ctx.stroke();
+            }
+            
+            // Draw trails
+            for (const name in bodies) {
+                const body = bodies[name];
+                if (body.trail.length < 2) continue;
+                
+                ctx.strokeStyle = body.color;
+                ctx.lineWidth = name === 'sun' ? 3 : 2;
+                ctx.globalAlpha = 0.6;
+                
+                ctx.beginPath();
+                for (let i = 0; i < body.trail.length; i++) {
+                    const point = body.trail[i];
+                    const x = (point.x - bodies.sun.pos.x) * scale;
+                    const y = (point.y - bodies.sun.pos.y) * scale;
+                    
+                    if (i === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            }
+            
+            // Draw bodies
+            for (const name in bodies) {
+                const body = bodies[name];
+                const x = (body.pos.x - bodies.sun.pos.x) * scale;
+                const y = (body.pos.y - bodies.sun.pos.y) * scale;
+                
+                // Glow effect
+                const gradient = ctx.createRadialGradient(x, y, 0, x, y, body.radius * 2);
+                gradient.addColorStop(0, body.color);
+                gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(x, y, body.radius * 2, 0, 2 * Math.PI);
+                ctx.fill();
+                
+                // Body
+                ctx.fillStyle = body.color;
+                ctx.beginPath();
+                ctx.arc(x, y, body.radius, 0, 2 * Math.PI);
+                ctx.fill();
+                
+                // Label
+                if (showLabels) {
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '12px monospace';
+                    ctx.fillText(
+                        name.charAt(0).toUpperCase() + name.slice(1),
+                        x + body.radius + 5,
+                        y + 5
+                    );
+                }
+            }
+            
+            ctx.restore();
+        }
+        
+        // ====================================================================
+        // ANIMATION LOOP
+        // ====================================================================
+        
+        function animate() {
+            if (running) {
+                for (let i = 0; i < speed; i++) {
+                    updatePhysics();
+                }
+            }
+            
+            render();
+            updateStats();
+            
+            // Calculate FPS
+            const now = Date.now();
+            fps = Math.round(1000 / (now - lastFrameTime));
+            lastFrameTime = now;
+            
+            requestAnimationFrame(animate);
+        }
+        
+        function updateStats() {
+            document.getElementById('timeValue').textContent = (time / YEAR).toFixed(2);
+            document.getElementById('orbitsValue').textContent = (time / YEAR).toFixed(1);
+            document.getElementById('moonOrbitsValue').textContent = (time / MONTH).toFixed(1);
+            document.getElementById('pointsValue').textContent = dataPoints.length;
+            document.getElementById('fpsValue').textContent = fps;
+            
+            if (initialEnergy !== null) {
+                const currentEnergy = calculateEnergy();
+                const error = Math.abs((currentEnergy - initialEnergy) / initialEnergy) * 100;
+                document.getElementById('energyValue').textContent = error.toFixed(4) + '%';
+            }
+        }
+        
+        // ====================================================================
+        // CONTROLS
+        // ====================================================================
+        
+        document.getElementById('startBtn').addEventListener('click', () => {
+            running = true;
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = false;
+        });
+        
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            running = false;
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = true;
+        });
+        
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            location.reload();
+        });
+        
+        document.getElementById('speedSlider').addEventListener('input', (e) => {
+            speed = parseFloat(e.target.value);
+            document.getElementById('speedValue').textContent = speed.toFixed(1) + 'x';
+        });
+        
+        document.getElementById('trailSlider').addEventListener('input', (e) => {
+            trailLength = parseInt(e.target.value);
+            document.getElementById('trailValue').textContent = trailLength;
+        });
+        
+        document.getElementById('zoomSlider').addEventListener('input', (e) => {
+            zoom = parseFloat(e.target.value);
+            document.getElementById('zoomValue').textContent = zoom.toFixed(1) + 'x';
+        });
+        
+        document.getElementById('showOrbitsCheck').addEventListener('change', (e) => {
+            showOrbits = e.target.checked;
+        });
+        
+        document.getElementById('showLabelsCheck').addEventListener('change', (e) => {
+            showLabels = e.target.checked;
+        });
+        
+        document.getElementById('osvaCheck').addEventListener('change', (e) => {
+            osvaActive = e.target.checked;
+        });
+        
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            exportData();
+        });
+        
+        function exportData() {
+            if (dataPoints.length === 0) {
+                document.getElementById('export-status').textContent = 'No data to export!';
+                return;
+            }
+            
+            // Create CSV
+            let csv = 'time_years,sun_x_au,sun_y_au,sun_z_au,earth_x_au,earth_y_au,earth_z_au,moon_x_au,moon_y_au,moon_z_au,earth_vx_kms,earth_vy_kms,earth_vz_kms\n';
+            
+            for (const point of dataPoints) {
+                csv += `${point.time},${point.sun_x},${point.sun_y},${point.sun_z},${point.earth_x},${point.earth_y},${point.earth_z},${point.moon_x},${point.moon_y},${point.moon_z},${point.earth_vx},${point.earth_vy},${point.earth_vz}\n`;
+            }
+            
+            // Download
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `osva_3body_data_${(time/YEAR).toFixed(0)}years.csv`;
+            a.click();
+            
+            document.getElementById('export-status').textContent = `✓ Exported ${dataPoints.length} points!`;
+            setTimeout(() => {
+                document.getElementById('export-status').textContent = '';
+            }, 3000);
+        }
+        
+        // Start animation
+        animate();
+        
+        console.log('🌀 OSVA 3-Body Simulator Ready!');
+        console.log('Sun velocity:', V_SUN_GALACTIC / 1000, 'km/s');
+        console.log('OSVA forces:', osvaActive ? 'ACTIVE' : 'INACTIVE');
+    </script>
+</body>
+</html>

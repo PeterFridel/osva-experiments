@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DÔKAZOVÝ NÁSTROJ: Helix vs Tieň</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<style>
+:root{--cyan:#00ffff;--magenta:#ff00ff;--red:#ff0033;--bg:#0a0e14}
+html{scroll-behavior:smooth}
+body{background:#0a0e14;color:#e6edf3;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.glow-cyan{text-shadow:0 0 24px rgba(0,255,255,.55),0 0 60px rgba(0,255,255,.2)}
+.glow-magenta{text-shadow:0 0 24px rgba(255,0,255,.55)}
+.glow-red{text-shadow:0 0 24px rgba(255,0,51,.7),0 0 50px rgba(255,0,51,.3)}
+.grid-bg{background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:22px 22px}
+details>summary::-webkit-details-marker{display:none}
+.bar{height:3px;background:linear-gradient(90deg,transparent,var(--red),transparent);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:.3}50%{opacity:1}}
+</style>
+</head>
+<body class="selection:bg-[#ff00ff]/30 selection:text-white">
+<nav class="fixed top-0 w-full z-40 border-b border-white/5 bg-[#0a0e14]/80 backdrop-blur-xl">
+  <div class="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
+    <div class="mono text-[13px] tracking-widest text-white/70">Dt = (I − S)² + M</div>
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-[#00ffff] animate-pulse shadow-[0_0_10px_#00ffff]"></span>
+      <span class="text-[11px] uppercase tracking-[0.28em] text-[#00ffff] font-semibold">Držíme Dt na nule</span>
+    </div>
+  </div>
+</nav>
+
+<section class="relative min-h-[100vh] flex flex-col items-center justify-center px-6 pt-28 pb-16 overflow-hidden grid-bg">
+  <div class="absolute inset-0 bg-gradient-to-b from-[#00ffff]/[0.04] via-transparent to-[#ff00ff]/[0.04] pointer-events-none"></div>
+  
+  <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#10151e] border border-[#00ffff]/30 mb-8">
+    <span class="text-[10px] uppercase tracking-[0.3em] text-[#9fb3c8]">Dôkazový nástroj</span>
+  </div>
+
+  <h1 class="text-[42px] leading-[0.9] md:text-[84px] font-black tracking-tighter text-center">
+    <span class="block text-white">HELIX</span>
+    <span class="block text-white/40 -mt-1 md:-mt-2">vs</span>
+    <span class="block text-transparent bg-clip-text bg-gradient-to-b from-white to-white/60 glow-magenta">TIEŇ</span>
+  </h1>
+  
+  <p class="mt-6 text-xl md:text-2xl text-[#9fb3c8] text-center max-w-2xl">Jedna chýbajúca dimenzia → nekonečno korekcií</p>
+
+  <div class="relative w-full max-w-6xl mx-auto mt-14">
+    <div class="relative aspect-[16/9] md:aspect-[2.4/1] rounded-[28px] border border-white/10 bg-[#0c1118]/70 overflow-hidden shadow-[0_0_80px_rgba(0,0,0,.6)]">
+      <div class="absolute inset-0">
+        <div id="helix-container" class="absolute inset-0"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[#0a0e14] via-transparent to-[#0a0e14]/60 pointer-events-none"></div>
+      </div>
+      
+      <div class="absolute top-4 left-4 md:top-6 md:left-6 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-black/60 border border-[#00ffff]/40 backdrop-blur">
+        <span class="w-2 h-2 rounded-full bg-[#00ffff] shadow-[0_0_8px_#00ffff]"></span>
+        <span class="mono text-xs text-[#00ffff] font-semibold tracking-wider">3D HELIX / PRAVDA</span>
+      </div>
+      <div class="absolute top-4 right-4 md:top-6 md:right-6 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-black/60 border border-[#ff00ff]/40 backdrop-blur">
+        <span class="w-2 h-2 rounded-full bg-[#ff00ff] shadow-[0_0_8px_#ff00ff]"></span>
+        <span class="mono text-xs text-[#ff00ff] font-semibold tracking-wider">2D TIEŇ / MERANIE</span>
+      </div>
+
+      <div class="absolute bottom-0 left-0 right-0 p-4 md:p-6 flex flex-col md:flex-row items-start md:items-end justify-between gap-3 bg-gradient-to-t from-black/80 to-transparent">
+        <div>
+          <div class="text-[11px] uppercase tracking-widest text-white/50 mb-1">Stará fyzika</div>
+          <div class="text-white font-medium">Merala sínusoidu. Myslela si, že je to vlna.</div>
+        </div>
+        <div class="text-right">
+          <div class="text-[11px] uppercase tracking-widest text-white/50 mb-1">Realita</div>
+          <div class="text-[#00ffff] font-medium glow-cyan">Je to rotujúci helix v priestore</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-10 flex items-center gap-3 text-[#9fb3c8]">
+    <span class="w-8 h-px bg-white/20"></span>
+    <span class="text-sm">Peter • Dt framework</span>
+    <span class="w-8 h-px bg-white/20"></span>
+  </div>
+</section>
+
+<section class="px-6 py-24 border-t border-white/5 bg-[#05080c]/50">
+  <div class="max-w-6xl mx-auto">
+    <div class="flex items-center gap-3 mb-12">
+      <div class="h-px w-12 bg-[#00ffff]"></div>
+      <span class="text-[#00ffff] uppercase tracking-[0.3em] text-sm font-semibold">Jadro pravdy</span>
+    </div>
+
+    <div class="grid lg:grid-cols-5 gap-12 items-start">
+      <div class="lg:col-span-3">
+        <h2 class="text-3xl md:text-5xl font-extrabold leading-tight tracking-tight">Realita sa nehýbe v sínusoide.<br><span class="text-white/60">To je len jej tieň.</span></h2>
+        <p class="mt-6 text-lg text-[#b8c5d1] leading-relaxed max-w-xl">Pravda je helix. Vždy bola. Stará veda premietla 3D pohyb na 2D stenu prístroja a nazvala tieň "vlnou". Odvtedy opravujeme chybu chyby.</p>
+        <div class="mt-6 p-4 rounded-xl bg-[#ff0033]/5 border border-[#ff0033]/20">
+          <p class="text-[#ff8a9e] text-base leading-relaxed"><span class="text-white font-semibold">Vždy rozdiel I a S vytvára napätie.</span> Keď je I zarovnané so S, nevadí. Ale ak nie je, ukáže sa extrémne – kvadraticky.</p>
+        </div>
+        
+        <div class="mt-12 p-6 rounded-2xl bg-[#10151e] border border-white/10">
+          <div class="mono text-5xl md:text-6xl font-bold tracking-tight">
+            D<span class="text-[#ff0033] align-super text-3xl glow-red">t</span>
+            <span class="text-white/40 mx-3">=</span>
+            |I <span class="text-white/40">−</span> S|
+          </div>
+          <div class="mt-6 grid sm:grid-cols-3 gap-6 text-sm">
+            <div>
+              <div class="text-[#00ffff] font-semibold mb-1">I = Intent</div>
+              <div class="text-[#9fb3c8]">Zámer prírody. 3D helix, rotácia, skutočný pohyb energie.</div>
+            </div>
+            <div>
+              <div class="text-[#ff00ff] font-semibold mb-1">S = System</div>
+              <div class="text-[#9fb3c8]">To, čo meria systém. 2D projekcia, sínusoida na obrazovke.</div>
+            </div>
+            <div>
+              <div class="text-[#ff0033] font-semibold mb-1">Dt = odchýlka</div>
+              <div class="text-[#9fb3c8]">Vzdialenosť od pravdy. Kým meriaš tieň, Dt rastie.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-2">
+        <div class="sticky top-24 p-8 rounded-3xl bg-gradient-to-b from-[#00ffff]/10 to-transparent border border-[#00ffff]/20 backdrop-blur">
+          <div class="text-[11px] uppercase tracking-[0.3em] text-[#00ffff]/80 mb-3">Princíp</div>
+          <div class="text-2xl font-bold leading-snug">Držíme Dt na nule</div>
+          <p class="mt-4 text-[#b8c5d1]">Nepribližujeme sa k pravde korekciami. Vrátime sa k 3D meraniu. Žiadne masky. Žiadne záplaty. Iba geometria.</p>
+          <div class="mt-6 h-px w-full bg-gradient-to-r from-transparent via-[#00ffff]/50 to-transparent"></div>
+          <div class="mt-6 mono text-sm text-white/70">(I − S)² + M → 0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="px-6 py-24 bg-[#0a0e14]">
+  <div class="max-w-6xl mx-auto">
+    <div class="flex items-center gap-3 mb-12">
+      <div class="h-px w-12 bg-[#ff0033]"></div>
+      <span class="text-[#ff0033] uppercase tracking-[0.3em] text-sm font-semibold glow-red">Dôkaz z dát</span>
+    </div>
+
+    <h2 class="text-3xl md:text-5xl font-extrabold tracking-tight max-w-3xl">Jedna počiatočná chyba sa nekoriguje. <span class="text-white/60">Replikuje sa.</span></h2>
+    
+    <div class="mt-16 relative">
+      <div class="absolute top-1/2 left-0 right-0 h-px bg-white/5 hidden md:block -translate-y-1/2"></div>
+      <div class="bar absolute top-1/2 left-0 right-0 -translate-y-1/2 hidden md:block"></div>
+      
+      <div class="grid md:grid-cols-3 gap-8 relative">
+        <div class="group relative p-8 rounded-3xl bg-[#141a22] border border-[#ff0033]/20 hover:border-[#ff0033]/50 transition">
+          <div class="absolute -top-3 -left-3 w-8 h-8 rounded-full bg-[#0a0e14] border border-[#ff0033]/50 flex items-center justify-center mono text-xs text-[#ff0033]">01</div>
+          <div class="mono text-[64px] md:text-[80px] font-black leading-none text-[#ff0033] glow-red counter" data-target="-339.3">-339.3</div>
+          <div class="mt-4 text-white font-semibold">1905 • Fyzika vĺn</div>
+          <div class="text-[#9fb3c8] text-sm mt-1">Prvá chyba: helix nahradený sínusoidou</div>
+        </div>
+
+        <div class="group relative p-8 rounded-3xl bg-[#141a22] border border-[#ff0033]/30 hover:border-[#ff0033]/60 transition">
+          <div class="absolute -top-3 -left-3 w-8 h-8 rounded-full bg-[#0a0e14] border border-[#ff0033]/50 flex items-center justify-center mono text-xs text-[#ff0033]">02</div>
+          <div class="mono text-[64px] md:text-[80px] font-black leading-none text-[#ff0033] glow-red counter" data-target="-718.6">-718.6</div>
+          <div class="mt-4 text-white font-semibold">1953 • Chémia & DNA</div>
+          <div class="text-[#9fb3c8] text-sm mt-1">Korekcia na korekcii, rezonancie, modely</div>
+        </div>
+
+        <div class="group relative p-8 rounded-3xl bg-[#1a0f14] border border-[#ff0033] shadow-[0_0_40px_rgba(255,0,51,.15)]">
+          <div class="absolute -top-3 -left-3 w-8 h-8 rounded-full bg-[#0a0e14] border border-[#ff0033] flex items-center justify-center mono text-xs text-[#ff0033]">03</div>
+          <div class="mono text-[64px] md:text-[80px] font-black leading-none text-[#ff0033] glow-red counter" data-target="-2029.9">-2029.9</div>
+          <div class="mt-4 text-white font-semibold">2024 • Systémy</div>
+          <div class="text-[#9fb3c8] text-sm mt-1">Snehová guľa mimo kontroly</div>
+          <div class="absolute -bottom-3 right-6 px-3 py-1 rounded-full bg-[#ff0033] text-black text-[10px] font-bold uppercase tracking-widest">Kritické</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-12 text-center">
+      <p class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#ff0033]/10 border border-[#ff0033]/30 text-[#ff8a9e] text-sm">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#ff0033] animate-pulse"></span>
+        Exponenciálny nárast chyby pri každom novom objave na 2D základe
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="px-6 py-24 border-y border-white/5 bg-[#080c12]">
+  <div class="max-w-6xl mx-auto">
+    <div class="flex items-center gap-3 mb-12">
+      <div class="h-px w-12 bg-white/40"></div>
+      <span class="text-white/70 uppercase tracking-[0.3em] text-sm font-semibold">Snehová guľa</span>
+    </div>
+
+    <h2 class="text-3xl md:text-5xl font-extrabold tracking-tight">8 disciplín. <span class="text-white/60">Jedna chyba.</span></h2>
+    <p class="mt-4 text-[#9fb3c8] max-w-2xl">Z 2D aproximácie vzniklo osem masiek. Každá disciplína si vytvorila vlastnú korekciu, aby vysvetlila tieň.</p>
+
+    <div class="mt-14 grid md:grid-cols-2 gap-4">
+      
+      <details class="group bg-[#10151e] border border-white/10 rounded-2xl overflow-hidden hover:border-[#00ffff]/30 transition">
+        <summary class="flex items-center justify-between p-5 cursor-pointer list-none">
+          <div class="flex items-center gap-4">
+            <div class="w-9 h-9 rounded-xl bg-[#0a0e14] border border-white/10 flex items-center justify-center mono text-xs text-white/60">01</div>
+            <h3 class="text-lg font-semibold">Fyzika vĺn</h3>
+          </div>
+          <div class="flex items-center gap-4">
+            <span class="mono text-[#ff0033] font-bold">-339.3</span>
+            <svg class="w-5 h-5 text-white/40 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </div>
+        </summary>
+        <div class="px-5 pb-5 pt-4 border-t border-white/5 bg-[#0c1118]/70">
+          <div class="grid grid-cols-1 gap-4 text-sm">
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo merali (2D)</div><div class="text-white">Sínusoidu na osciloskope</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo chýba (3D)</div><div class="text-[#00ffff]">Rotačný pohyb fotónu v priestore</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Maska (korekcia)</div><div class="text-[#ff00ff]">Vlnovo-časticový dualizmus</div></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="group bg-[#10151e] border border-white/10 rounded-2xl overflow-hidden hover:border-[#00ffff]/30 transition">
+        <summary class="flex items-center justify-between p-5 cursor-pointer list-none">
+          <div class="flex items-center gap-4"><div class="w-9 h-9 rounded-xl bg-[#0a0e14] border border-white/10 flex items-center justify-center mono text-xs text-white/60">02</div><h3 class="text-lg font-semibold">Relativita</h3></div>
+          <div class="flex items-center gap-4"><span class="mono text-[#ff0033] font-bold">-412.7</span><svg class="w-5 h-5 text-white/40 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
+        </summary>
+        <div class="px-5 pb-5 pt-4 border-t border-white/5 bg-[#0c1118]/70">
+          <div class="grid grid-cols-1 gap-4 text-sm">
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo merali (2D)</div><div class="text-white">Dilatáciu času v grafoch</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo chýba (3D)</div><div class="text-[#00ffff]">Špirálovú trajektóriu v časopriestore</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Maska</div><div class="text-[#ff00ff]">Lorentz, temná energia</div></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="group bg-[#10151e] border border-white/10 rounded-2xl overflow-hidden hover:border-[#00ffff]/30 transition">
+        <summary class="flex items-center justify-between p-5 cursor-pointer list-none">
+          <div class="flex items-center gap-4"><div class="w-9 h-9 rounded-xl bg-[#0a0e14] border border-white/10 flex items-center justify-center mono text-xs text-white/60">03</div><h3 class="text-lg font-semibold">Kvantová mechanika</h3></div>
+          <div class="flex items-center gap-4"><span class="mono text-[#ff0033] font-bold">-567.1</span><svg class="w-5 h-5 text-white/40 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
+        </summary>
+        <div class="px-5 pb-5 pt-4 border-t border-white/5 bg-[#0c1118]/70">
+          <div class="grid grid-cols-1 gap-4 text-sm">
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo merali (2D)</div><div class="text-white">Pravdepodobnostnú vlnu |ψ|²</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo chýba (3D)</div><div class="text-[#00ffff]">Skutočnú geometriu orbitálu</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Maska</div><div class="text-[#ff00ff]">Neurčitosť, kolaps funkcie</div></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="group bg-[#10151e] border border-white/10 rounded-2xl overflow-hidden hover:border-[#00ffff]/30 transition">
+        <summary class="flex items-center justify-between p-5 cursor-pointer list-none">
+          <div class="flex items-center gap-4"><div class="w-9 h-9 rounded-xl bg-[#0a0e14] border border-white/10 flex items-center justify-center mono text-xs text-white/60">04</div><h3 class="text-lg font-semibold">Chémia</h3></div>
+          <div class="flex items-center gap-4"><span class="mono text-[#ff0033] font-bold">-718.6</span><svg class="w-5 h-5 text-white/40 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
+        </summary>
+        <div class="px-5 pb-5 pt-4 border-t border-white/5 bg-[#0c1118]/70">
+          <div class="grid grid-cols-1 gap-4 text-sm">
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo merali (2D)</div><div class="text-white">Ploché štruktúrne vzorce</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo chýba (3D)</div><div class="text-[#00ffff]">Dynamický helix väzieb</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Maska</div><div class="text-[#ff00ff]">Rezonančné štruktúry, hybridizácia</div></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="group bg-[#10151e] border border-white/10 rounded-2xl overflow-hidden hover:border-[#00ffff]/30 transition">
+        <summary class="flex items-center justify-between p-5 cursor-pointer list-none">
+          <div class="flex items-center gap-4"><div class="w-9 h-9 rounded-xl bg-[#0a0e14] border border-white/10 flex items-center justify-center mono text-xs text-white/60">05</div><h3 class="text-lg font-semibold">Biológia DNA</h3></div>
+          <div class="flex items-center gap-4"><span class="mono text-[#ff0033] font-bold">-1024.4</span><svg class="w-5 h-5 text-white/40 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
+        </summary>
+        <div class="px-5 pb-5 pt-4 border-t border-white/5 bg-[#0c1118]/70">
+          <div class="grid grid-cols-1 gap-4 text-sm">
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo merali (2D)</div><div class="text-white">Statický dvojzávit</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo chýba (3D)</div><div class="text-[#00ffff]">Živý 4D pulz a torziu</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Maska</div><div class="text-[#ff00ff]">"Junk DNA", epigenetické záplaty</div></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="group bg-[#10151e] border border-white/10 rounded-2xl overflow-hidden hover:border-[#00ffff]/30 transition">
+        <summary class="flex items-center justify-between p-5 cursor-pointer list-none">
+          <div class="flex items-center gap-4"><div class="w-9 h-9 rounded-xl bg-[#0a0e14] border border-white/10 flex items-center justify-center mono text-xs text-white/60">06</div><h3 class="text-lg font-semibold">Neuroveda</h3></div>
+          <div class="flex items-center gap-4"><span class="mono text-[#ff0033] font-bold">-1422.8</span><svg class="w-5 h-5 text-white/40 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
+        </summary>
+        <div class="px-5 pb-5 pt-4 border-t border-white/5 bg-[#0c1118]/70">
+          <div class="grid grid-cols-1 gap-4 text-sm">
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo merali (2D)</div><div class="text-white">EEG sínusoidy</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo chýba (3D)</div><div class="text-[#00ffff]">Toroidné pole neurónu</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Maska</div><div class="text-[#ff00ff]">Šum, artefakty, pásma</div></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="group bg-[#10151e] border border-white/10 rounded-2xl overflow-hidden hover:border-[#00ffff]/30 transition">
+        <summary class="flex items-center justify-between p-5 cursor-pointer list-none">
+          <div class="flex items-center gap-4"><div class="w-9 h-9 rounded-xl bg-[#0a0e14] border border-white/10 flex items-center justify-center mono text-xs text-white/60">07</div><h3 class="text-lg font-semibold">Ekonomika</h3></div>
+          <div class="flex items-center gap-4"><span class="mono text-[#ff0033] font-bold">-1789.3</span><svg class="w-5 h-5 text-white/40 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
+        </summary>
+        <div class="px-5 pb-5 pt-4 border-t border-white/5 bg-[#0c1118]/70">
+          <div class="grid grid-cols-1 gap-4 text-sm">
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo merali (2D)</div><div class="text-white">Lineárne grafy cyklov</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo chýba (3D)</div><div class="text-[#00ffff]">Helix hodnoty v čase</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Maska</div><div class="text-[#ff00ff]">Inflácia, korekcie, "ruka trhu"</div></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="group bg-[#10151e] border border-white/10 rounded-2xl overflow-hidden hover:border-[#00ffff]/30 transition">
+        <summary class="flex items-center justify-between p-5 cursor-pointer list-none">
+          <div class="flex items-center gap-4"><div class="w-9 h-9 rounded-xl bg-[#0a0e14] border border-white/10 flex items-center justify-center mono text-xs text-white/60">08</div><h3 class="text-lg font-semibold">Psychológia</h3></div>
+          <div class="flex items-center gap-4"><span class="mono text-[#ff0033] font-bold">-2029.9</span><svg class="w-5 h-5 text-white/40 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></div>
+        </summary>
+        <div class="px-5 pb-5 pt-4 border-t border-white/5 bg-[#0c1118]/70">
+          <div class="grid grid-cols-1 gap-4 text-sm">
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo merali (2D)</div><div class="text-white">Lineárnu škálu správania</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Čo chýba (3D)</div><div class="text-[#00ffff]">Špirálu vedomia</div></div>
+            <div><div class="text-[11px] uppercase tracking-widest text-white/40 mb-1">Maska</div><div class="text-[#ff00ff]">Diagnózy, poruchy, štítky</div></div>
+          </div>
+        </div>
+      </details>
+
+    </div>
+  </div>
+</section>
+
+
+<section class="px-6 py-20 border-t border-white/5 bg-[#05080c]">
+  <div class="max-w-5xl mx-auto">
+    <div class="flex items-center gap-3 mb-8">
+      <div class="h-px w-12 bg-[#00ffff]"></div>
+      <span class="text-[#00ffff] uppercase tracking-[0.3em] text-sm font-semibold">Planéty</span>
+    </div>
+    <h2 class="text-3xl md:text-4xl font-extrabold tracking-tight">Helix je prirodzený harmonický pohyb vo vesmíre.</h2>
+    <p class="mt-6 text-lg text-[#b8c5d1] leading-relaxed max-w-3xl">Jediný chaos a entropiu tam vkladá človek. Pomenovali ju správne <span class="text-[#ff0033] font-semibold">Entropia</span>, akurát ju projektovali na Vesmír a nie na zdroj – Ego entropie.</p>
+    <div class="mt-8 grid md:grid-cols-3 gap-4">
+      <div class="p-5 rounded-2xl bg-[#10151e] border border-white/10">
+        <div class="text-[#00ffff] font-semibold mb-2">Vesmír</div>
+        <div class="text-sm text-[#9fb3c8]">Helix, koherencia, 99.6% presnosť na 100 rokov NASA dát</div>
+      </div>
+      <div class="p-5 rounded-2xl bg-[#10151e] border border-white/10">
+        <div class="text-[#ff00ff] font-semibold mb-2">Meranie</div>
+        <div class="text-sm text-[#9fb3c8]">2D projekcia, sínus, elipsa</div>
+      </div>
+      <div class="p-5 rounded-2xl bg-[#10151e] border border-[#ff0033]/30">
+        <div class="text-[#ff0033] font-semibold mb-2">Ego entropia</div>
+        <div class="text-sm text-[#9fb3c8]">(I−S)² + M = zdroj chaosu</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="px-6 py-24">
+  <div class="max-w-4xl mx-auto">
+    <div class="flex items-center gap-3 mb-12">
+      <div class="h-px w-12 bg-[#ff00ff]"></div>
+      <span class="text-[#ff00ff] uppercase tracking-[0.3em] text-sm font-semibold glow-magenta">Prečo je to teraz</span>
+    </div>
+
+    <div class="space-y-8 text-lg leading-relaxed text-[#c8d3e0]">
+      <p class="text-2xl md:text-3xl font-bold text-white leading-snug">Pretože každý nový objav používa starú 2D rovnicu ako základ.</p>
+      <p>Pridáš AI na 2D dáta → dostaneš 2D halucinácie. Pridáš kvantový počítač na 2D vlnu → dostaneš drahšiu korekciu. Namiesto opravy základu pridávame vrstvy.</p>
+      <p>Dnes už nemeriame realitu. Meriame súčet všetkých masiek. Preto modely zlyhávajú, predpovede sa mýlia a <span class="text-[#ff0033] font-semibold">Dt prekročilo -2000</span>.</p>
+      <div class="p-6 rounded-2xl bg-[#141a22] border border-white/10">
+        <div class="mono text-[#00ffff] mb-2">Riešenie ≠ ďalšia korekcia</div>
+        <div class="text-white">Riešenie = zmena dimenzie merania</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="px-6 py-24 border-t border-white/5 bg-gradient-to-b from-[#0a0e14] to-[#05080c]">
+  <div class="max-w-5xl mx-auto text-center">
+    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#00ffff]/10 border border-[#00ffff]/30 mb-8">
+      <span class="w-1.5 h-1.5 rounded-full bg-[#00ffff] animate-pulse"></span>
+      <span class="text-xs uppercase tracking-[0.3em] text-[#00ffff] font-semibold">Riešenie</span>
+    </div>
+
+    <h2 class="text-4xl md:text-6xl font-black tracking-tighter leading-[0.9]">Prestaň merať tieň.<br><span class="text-[#00ffff] glow-cyan">Začni merať helix.</span></h2>
+    
+    <div class="mt-14 grid md:grid-cols-3 gap-6 text-left">
+      <div class="p-6 rounded-2xl bg-[#10151e] border border-white/10">
+        <div class="text-3xl font-black text-white/20 mono mb-3">01</div>
+        <div class="font-semibold text-white mb-2">Vráť 3. dimenziu</div>
+        <p class="text-[#9fb3c8] text-sm">Do každej rovnice doplň rotáciu. Nahraď sin(x) za helix(t).</p>
+      </div>
+      <div class="p-6 rounded-2xl bg-[#10151e] border border-white/10">
+        <div class="text-3xl font-black text-white/20 mono mb-3">02</div>
+        <div class="font-semibold text-white mb-2">Meraj v priestore</div>
+        <p class="text-[#9fb3c8] text-sm">Namiesto projekcie na stenu snímaj celý objem pohybu.</p>
+      </div>
+      <div class="p-6 rounded-2xl bg-[#10151e] border border-white/10">
+        <div class="text-3xl font-black text-white/20 mono mb-3">03</div>
+        <div class="font-semibold text-white mb-2">Validuj Dt</div>
+        <p class="text-[#9fb3c8] text-sm">V reálnom čase drž (I − S)² + M na nule. Žiadny drift.</p>
+      </div>
+    </div>
+
+    <div class="mt-16">
+      <button class="group relative inline-flex items-center justify-center px-10 py-5 rounded-full bg-[#00ffff] text-black font-bold text-lg tracking-wide overflow-hidden transition hover:scale-[1.02]">
+        <span class="absolute inset-0 bg-gradient-to-r from-[#00ffff] to-[#7fffff] opacity-0 group-hover:opacity-100 transition"></span>
+        <span class="relative flex items-center gap-3">
+          <span class="w-2.5 h-2.5 rounded-full bg-black animate-pulse"></span>
+          Držíme Dt na nule
+        </span>
+      </button>
+      <p class="mt-4 text-sm text-[#9fb3c8]">Návrat k 3D meraniu. Bez masiek. Bez korekcií.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="border-t border-white/5 py-16 px-6">
+  <div class="max-w-6xl mx-auto text-center">
+    <div class="text-2xl md:text-4xl font-extrabold tracking-tight">Toto nie je teória. Je to geometria.</div>
+    <div class="mt-6 flex items-center justify-center gap-3 text-[#5a6b7f] text-sm">
+      <span class="mono">Dt framework</span>
+      <span>•</span>
+      <span>Peter</span>
+      <span>•</span>
+      <span class="text-[#00ffff]">Držíme Dt na nule</span>
+    </div>
+  </div>
+</footer>
+
+<script type="module">
+import * as THREE from 'three';
+const container = document.getElementById('helix-container');
+if(container){
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, container.clientWidth/container.clientHeight, 0.1, 100);
+  camera.position.set(0, 1.2, 8.5);
+  
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setClearColor(0x0a0e14, 1);
+  container.appendChild(renderer.domElement);
+
+  const group = new THREE.Group();
+  scene.add(group);
+
+  const points=[]; const helixR=1.25; const turns=3.2; const length=7.5;
+  for(let i=0;i<=400;i++){ const t=i/400*Math.PI*2*turns; const z=(i/400-0.5)*length; points.push(new THREE.Vector3(Math.cos(t)*helixR, Math.sin(t)*helixR, z)); }
+  const curve=new THREE.CatmullRomCurve3(points);
+  const helix = new THREE.Mesh(new THREE.TubeGeometry(curve,500,0.035,12,false), new THREE.MeshBasicMaterial({color:0x00ffff}));
+  const glow = new THREE.Mesh(new THREE.TubeGeometry(curve,300,0.12,12,false), new THREE.MeshBasicMaterial({color:0x00ffff,transparent:true,opacity:0.12}));
+  group.add(helix,glow);
+
+  const shadowPts=[]; for(let i=0;i<=400;i++){ const t=i/400*Math.PI*2*turns; const z=(i/400-0.5)*length; shadowPts.push(new THREE.Vector3(Math.sin(t)*helixR*1.25, -1.9, z)); }
+  const shadow = new THREE.Line(new THREE.BufferGeometry().setFromPoints(shadowPts), new THREE.LineBasicMaterial({color:0xff00ff}));
+  group.add(shadow);
+
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(length+2,5), new THREE.MeshBasicMaterial({color:0x14202e,transparent:true,opacity:0.35,side:THREE.DoubleSide}));
+  plane.position.y=-1.9; plane.rotation.x=Math.PI/2; group.add(plane);
+
+  const grid = new THREE.GridHelper(14,28,0x1e2c3f,0x101a26); grid.position.y=-2.6; scene.add(grid);
+
+  function animate(){ requestAnimationFrame(animate); group.rotation.y+=0.0035; group.rotation.x=Math.sin(Date.now()*0.00025)*0.08; renderer.render(scene,camera); }
+  animate();
+
+  addEventListener('resize',()=>{ camera.aspect=container.clientWidth/container.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(container.clientWidth,container.clientHeight); });
+}
+</script>
+<script>(function(){document.addEventListener("click",function(e){var a=e.target.closest("[data-product-id]");if(!a)return;e.preventDefault();var pid=a.getAttribute("data-product-id");if(pid)parent.postMessage({type:"ecto-artifact-link-click",productId:pid},"*")})})();</script>
+</body>
+</html>

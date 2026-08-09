@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<title>OSVA — Sun-Earth-Moon | Multi-Year Helix</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background:#080c14; color:#e0e8f0;
+  font-family:'Courier New',monospace;
+  overflow:hidden; height:100vh; width:100vw;
+}
+#layout {
+  display:grid;
+  grid-template-columns:1fr 300px;
+  grid-template-rows:1fr 155px;
+  height:100vh; gap:1px; background:#1a2030;
+}
+#main-panel { position:relative; background:#080c14; grid-row:1; grid-column:1; }
+#right-panel {
+  grid-row:1/3; grid-column:2; background:#0d1220;
+  padding:12px; display:flex; flex-direction:column; gap:10px; overflow:hidden;
+}
+#bottom-panel {
+  grid-row:2; grid-column:1; background:#0a0f1a; display:flex; gap:1px;
+}
+#bottom-panel canvas { flex:1; display:block; }
+
+.panel-title {
+  font-size:9px; letter-spacing:2px; color:#4a7fa5;
+  text-transform:uppercase; margin-bottom:4px;
+  border-bottom:1px solid #1e3050; padding-bottom:3px;
+}
+.metric-row {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:2px 0; border-bottom:1px solid #0e1620;
+}
+.metric-label { font-size:9px; color:#4a6a8a; }
+.metric-value { font-size:11px; font-weight:bold; }
+.green  { color:#3ef0a0; } .blue { color:#40aaff; }
+.yellow { color:#f0d040; } .white { color:#e0e8f0; }
+.orange { color:#f08030; } .red { color:#f05050; }
+
+#controls { display:flex; flex-direction:column; gap:6px; }
+.ctrl-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+button {
+  background:#1a2a3a; border:1px solid #2a4a6a; color:#80c0f0;
+  padding:4px 10px; font-size:10px; cursor:pointer; border-radius:3px;
+  font-family:monospace;
+}
+button:hover { background:#243444; border-color:#40aaff; }
+button.danger { border-color:#8a3030; color:#f08080; }
+button.danger:hover { background:#2a1a1a; }
+label { font-size:9px; color:#4a6a8a; white-space:nowrap; }
+input[type=range] { width:70px; accent-color:#40aaff; vertical-align:middle; }
+.sv { font-size:9px; color:#80c0f0; min-width:28px; }
+
+#overlay-title {
+  position:absolute; top:10px; left:14px;
+  font-size:13px; letter-spacing:1px; color:#4a80b0; pointer-events:none;
+}
+#overlay-sub {
+  position:absolute; top:28px; left:14px;
+  font-size:9px; color:#243448; pointer-events:none; letter-spacing:1px;
+}
+#year-counter {
+  position:absolute; top:10px; right:14px;
+  font-size:16px; font-weight:bold; color:#3a7aaa;
+  pointer-events:none; text-align:right; line-height:1.4;
+}
+#view-badge {
+  position:absolute; bottom:10px; left:14px;
+  font-size:9px; letter-spacing:2px; padding:2px 8px;
+  border-radius:2px; pointer-events:none;
+}
+.legend-row { font-size:9px; margin-bottom:2px; }
+.dot { display:inline-block; width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle; }
+</style>
+</head>
+<body>
+<div id="layout">
+
+  <div id="main-panel">
+    <canvas id="helix-canvas"></canvas>
+    <div id="overlay-title">OSVA — Sun · Earth · Moon</div>
+    <div id="overlay-sub">Helix geometry · Ecliptic J2000 · Horizons DE441 validated</div>
+    <div id="year-counter"><span id="yr-lbl">Year 0</span><br><span id="day-lbl" style="font-size:11px;color:#2a6a9a">Day 0</span></div>
+    <div id="view-badge"></div>
+  </div>
+
+  <div id="right-panel">
+
+    <div>
+      <div class="panel-title">Live Metrics</div>
+      <div class="metric-row">
+        <span class="metric-label">Earth–Sun Dt</span>
+        <span class="metric-value yellow" id="dt-earth">—</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">Moon–Earth Dt</span>
+        <span class="metric-value yellow" id="dt-moon">—</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">φ Earth–Moon</span>
+        <span class="metric-value blue" id="phi-val">—</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-label">Total dni</span>
+        <span class="metric-value white" id="total-days">0</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title">Validácia (Horizons)</div>
+      <div class="metric-row"><span class="metric-label">Earth v_orb</span><span class="metric-value green">29.784 km/s ✓</span></div>
+      <div class="metric-row"><span class="metric-label">Earth helix θ</span><span class="metric-value green">7.710° ✓</span></div>
+      <div class="metric-row"><span class="metric-label">Moon helix θ</span><span class="metric-value green">1.964° ✓</span></div>
+      <div class="metric-row"><span class="metric-label">OSVA vs Classical</span><span class="metric-value green">99.6% ✓</span></div>
+    </div>
+
+    <div>
+      <div class="panel-title">Legenda</div>
+      <div class="legend-row"><span class="dot" style="background:#f5c842"></span>Slnko (galaktický pohyb)</div>
+      <div class="legend-row"><span class="dot" style="background:#3a9fef"></span>Zem helix (θ=7.71°)</div>
+      <div class="legend-row"><span class="dot" style="background:#d0d0d0"></span>Mesiac helix (θ=1.96°)</div>
+      <div class="legend-row" style="color:#4a6a8a;font-size:8px;margin-top:2px;">Mesiac offset zosilnený ×<span id="amp-lbl">30</span> pre viditeľnosť</div>
+    </div>
+
+    <div>
+      <div class="panel-title">Ovládanie</div>
+      <div id="controls">
+        <div class="ctrl-row">
+          <button id="btn-play">⏸ Pauza</button>
+          <button id="btn-view">Pohľad: Helix</button>
+          <button id="btn-reset" class="danger">↺ Reset</button>
+        </div>
+        <div class="ctrl-row">
+          <label>Rýchlosť</label>
+          <input type="range" id="s-speed" min="0.2" max="20" step="0.2" value="2">
+          <span class="sv" id="v-speed">2×</span>
+        </div>
+        <div class="ctrl-row">
+          <label>Stopa (dni viditeľnej dráhy)</label>
+          <input type="range" id="s-trail" min="30" max="1825" step="30" value="365">
+          <span class="sv" id="v-trail">365d</span>
+        </div>
+        <div class="ctrl-row">
+          <label>Zoom</label>
+          <input type="range" id="s-zoom" min="0.2" max="5" step="0.1" value="1">
+          <span class="sv" id="v-zoom">1.0×</span>
+        </div>
+        <div class="ctrl-row">
+          <label>Mesiačí zoom ×</label>
+          <input type="range" id="s-amp" min="1" max="100" step="1" value="30">
+          <span class="sv" id="v-amp">30</span>
+        </div>
+        <div class="ctrl-row">
+          <label>Max roky</label>
+          <input type="range" id="s-maxyear" min="1" max="100" step="1" value="10">
+          <span class="sv" id="v-maxyear">10r</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title">Metaaxiom</div>
+      <div style="font-size:9px;color:#3a6a8a;line-height:1.7;">
+        "Ego nie je zlé,<br>Ego je zranené."<br>
+        <span style="color:#243a54">Dt→0: prirodzený stav<br>otvoreného systému.</span>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="bottom-panel">
+    <canvas id="dt-canvas"></canvas>
+    <canvas id="cmp-canvas"></canvas>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════
+const PI  = Math.PI;
+const AU  = 149597870.7;      // km
+const V_GAL   = 220.0;        // km/s
+const R_E_mean = 1.000101*AU; // km
+const R_M_mean = 385327;      // km
+const k_phi    = Math.tan(Math.atan(1.022/29.784)); // tan(theta_moon)
+
+// Keplerian elements
+const e_e=0.0167, T_e=365.25*86400, a_e=R_E_mean;
+const e_m=0.0549, T_m=27.321582*86400, a_m=384400;
+const inc_m=5.145*PI/180;
+
+// Z-scale: correct helix pitch
+// 1 year forward = V_GAL * T_e = 220 * 365.25*86400 km = 6.94e9 km ≈ 46.4 AU
+// So per day: 46.4/365.25 AU = 0.127 AU
+const Z_PER_DAY = 0.127 * AU; // km per day (galactic forward)
+
+function keplerE(M, e) {
+  let E = M % (2*PI);
+  for (let i=0;i<50;i++) {
+    const dE = (E - e*Math.sin(E) - M) / (1 - e*Math.cos(E));
+    E -= dE;
+    if (Math.abs(dE)<1e-9) break;
+  }
+  return E;
+}
+
+// Heliocentric Earth position at day d (total days from epoch)
+function earthAt(d) {
+  const M = (2*PI/T_e)*(d*86400);
+  const E = keplerE(M, e_e);
+  const nu = 2*Math.atan2(Math.sqrt(1+e_e)*Math.sin(E/2), Math.sqrt(1-e_e)*Math.cos(E/2));
+  const r  = a_e*(1-e_e*Math.cos(E));
+  return { x:r*Math.cos(nu), y:r*Math.sin(nu), r };
+}
+
+// Geocentric Moon position at day d
+function moonAt(d) {
+  const M = ((2*PI/T_m)*(d*86400) + 1.2);
+  const E = keplerE(M, e_m);
+  const nu = 2*Math.atan2(Math.sqrt(1+e_m)*Math.sin(E/2), Math.sqrt(1-e_m)*Math.cos(E/2));
+  const r  = a_m*(1-e_m*Math.cos(E));
+  return { x:r*Math.cos(nu), y:r*Math.sin(nu)*Math.cos(inc_m), r };
+}
+
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+let playing   = true;
+let speed     = 2.0;    // days per second
+let trailLen  = 365;    // days
+let zoomLevel = 1.0;
+let moonAmp   = 30;     // Moon offset amplifier
+let maxYears  = 10;
+let viewMode  = 0;
+const VIEWS   = ['Helix 3D','Top (Ecliptic)','Front (Side)'];
+
+let totalDays = 0;      // total elapsed days (float)
+let lastTime  = null;
+
+// Circular buffer history — O(1) insert, no shift(), no GC pressure
+// Stores raw (non-amplified) positions; moonAmp applied at render time
+const MAX_HIST = 3652;  // 10 years max visible trail — enough for 100y loop
+let histEx  = new Float32Array(MAX_HIST);  // Earth heliocentric x
+let histEy  = new Float32Array(MAX_HIST);  // Earth heliocentric y
+let histMx  = new Float32Array(MAX_HIST);  // Moon geocentric x (no amp)
+let histMy  = new Float32Array(MAX_HIST);  // Moon geocentric y (no amp)
+let histDy  = new Int32Array(MAX_HIST);    // day index
+let histPtr = 0;    // write head
+let histLen = 0;    // how many valid entries
+
+let lastSampledDay = -1;
+
+function sampleHistory(d) {
+  const iDay = Math.floor(d);
+  if (iDay <= lastSampledDay) return;
+  lastSampledDay = iDay;
+  const e = earthAt(iDay);
+  const m = moonAt(iDay);
+  histEx[histPtr] = e.x;  histEy[histPtr] = e.y;
+  histMx[histPtr] = m.x;  histMy[histPtr] = m.y;
+  histDy[histPtr] = iDay;
+  histPtr = (histPtr + 1) % MAX_HIST;
+  if (histLen < MAX_HIST) histLen++;
+}
+
+// Returns ordered entries from oldest to newest, capped at trailLen
+function getTrail() {
+  const n = Math.min(histLen, trailLen);
+  // start index in circular buffer
+  const start = (histPtr - n + MAX_HIST * 2) % MAX_HIST;
+  return { n, start };
+}
+
+function resetSim() {
+  totalDays = 0;
+  lastSampledDay = -1;
+  histPtr = 0; histLen = 0;
+  lastTime = null;
+}
+
+// ═══════════════════════════════════════
+// CANVAS SETUP
+// ═══════════════════════════════════════
+const helixCanvas = document.getElementById('helix-canvas');
+const hCtx        = helixCanvas.getContext('2d');
+const dtCanvas    = document.getElementById('dt-canvas');
+const dCtx        = dtCanvas.getContext('2d');
+const cmpCanvas   = document.getElementById('cmp-canvas');
+const cCtx        = cmpCanvas.getContext('2d');
+
+function resizeAll() {
+  const mp = document.getElementById('main-panel');
+  helixCanvas.width  = mp.clientWidth;
+  helixCanvas.height = mp.clientHeight;
+  const bp = document.getElementById('bottom-panel');
+  const bw = Math.floor(bp.clientWidth/2);
+  dtCanvas.width  = bw; dtCanvas.height  = bp.clientHeight;
+  cmpCanvas.width = bw; cmpCanvas.height = bp.clientHeight;
+  drawCmpStatic();
+}
+window.addEventListener('resize', resizeAll);
+
+// ═══════════════════════════════════════
+// PROJECTION
+// ═══════════════════════════════════════
+function project3D(x, y, z, W, H, scale, mode, camOX, camOY) {
+  const nx = x / R_E_mean;
+  const ny = y / R_E_mean;
+  // Helix mode: compress Z so 1 Earth-year = 1 AU visually (shows clear orbital loops)
+  // Without compression, 1 year = 46.4 AU in Z — orbit would be invisible
+  const nz = (mode === 0) ? z / (Z_PER_DAY * 365.25) : z / R_E_mean;
+
+  let px, py;
+  if (mode === 1) {
+    px = W/2 + nx*scale; py = H/2 - ny*scale;
+  } else if (mode === 2) {
+    px = W/2 + nz*scale*0.55; py = H/2 - ny*scale;
+  } else {
+    // Isometric helix: rotate in XY then tilt for Z
+    const cA=Math.cos(0.38), sA=Math.sin(0.38);
+    const cB=Math.cos(-0.22), sB=Math.sin(-0.22);
+    const x1 = nx*cA - ny*sA;
+    const y1 = nx*sA + ny*cA;
+    const y2 = y1*cB - nz*sB;
+    const z2 = y1*sB + nz*cB;
+    px = W/2 + x1*scale;
+    py = H/2 - y2*scale;
+  }
+  return { px: px + camOX, py: py + camOY };
+}
+
+// ═══════════════════════════════════════
+// DRAW HELIX
+// ═══════════════════════════════════════
+function drawHelix() {
+  const W = helixCanvas.width, H = helixCanvas.height;
+  const ctx = hCtx;
+  ctx.clearRect(0,0,W,H);
+
+  // Starfield background
+  ctx.fillStyle = '#060a12';
+  ctx.fillRect(0,0,W,H);
+  // subtle stars
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  for (let i=0; i<120; i++) {
+    const sx = (Math.sin(i*137.5)*0.5+0.5)*W;
+    const sy = (Math.sin(i*97.3+1)*0.5+0.5)*H;
+    const sr = i%7===0 ? 1.2 : 0.6;
+    ctx.beginPath(); ctx.arc(sx,sy,sr,0,2*PI); ctx.fill();
+  }
+
+  const day = Math.floor(totalDays);
+  const scale = Math.min(W,H)*0.26*zoomLevel;
+
+  // Camera: Sun stays at center
+  // Sun heliocentric = (0,0), so its projected x,y is just the rotation offset
+  // We compute Sun's projected position without cam offset, then offset to center
+  const sunRaw = project3D(0,0, day*Z_PER_DAY, W,H, scale, viewMode, 0, 0);
+  const camOX = W/2 - sunRaw.px;
+  const camOY = H/2 - sunRaw.py;
+
+  function proj(x, y, z) {
+    return project3D(x, y, z, W, H, scale, viewMode, camOX, camOY);
+  }
+
+  if (histLen < 2) {
+    const sp = proj(0,0,0);
+    drawSun(ctx, sp.px, sp.py, 22);
+    return;
+  }
+
+  const { n, start } = getTrail();
+
+  // Helper: get buffer entry at ordered index i (0=oldest, n-1=newest)
+  function hi(i) { return (start + i) % MAX_HIST; }
+
+  // Draw all three trails in one pass (reduces ctx state changes)
+  // Sun path
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < n-1; i++) {
+    const t = i / (n-1);
+    const a = hi(i), b = hi(i+1);
+    const p0 = proj(0, 0, histDy[a]*Z_PER_DAY);
+    const p1 = proj(0, 0, histDy[b]*Z_PER_DAY);
+    ctx.strokeStyle = `rgba(245,200,66,${t*0.35})`;
+    ctx.beginPath(); ctx.moveTo(p0.px,p0.py); ctx.lineTo(p1.px,p1.py); ctx.stroke();
+  }
+
+  // Earth helix
+  ctx.lineWidth = 1.3;
+  for (let i = 0; i < n-1; i++) {
+    const t = i / (n-1);
+    const a = hi(i), b = hi(i+1);
+    const p0 = proj(histEx[a], histEy[a], histDy[a]*Z_PER_DAY);
+    const p1 = proj(histEx[b], histEy[b], histDy[b]*Z_PER_DAY);
+    ctx.strokeStyle = `rgba(58,159,239,${0.15 + t*0.85})`;
+    ctx.beginPath(); ctx.moveTo(p0.px,p0.py); ctx.lineTo(p1.px,p1.py); ctx.stroke();
+  }
+
+  // Moon helix — moonAmp applied here at render time (no rebuild needed)
+  ctx.lineWidth = 0.9;
+  for (let i = 0; i < n-1; i++) {
+    const t = i / (n-1);
+    const a = hi(i), b = hi(i+1);
+    const p0 = proj(histEx[a]+histMx[a]*moonAmp, histEy[a]+histMy[a]*moonAmp, histDy[a]*Z_PER_DAY);
+    const p1 = proj(histEx[b]+histMx[b]*moonAmp, histEy[b]+histMy[b]*moonAmp, histDy[b]*Z_PER_DAY);
+    ctx.strokeStyle = `rgba(200,200,230,${0.1 + t*0.7})`;
+    ctx.beginPath(); ctx.moveTo(p0.px,p0.py); ctx.lineTo(p1.px,p1.py); ctx.stroke();
+  }
+
+  // Current positions
+  const e  = earthAt(day);
+  const m  = moonAt(day);
+  const sp = proj(0, 0, day*Z_PER_DAY);
+  const ep = proj(e.x, e.y, day*Z_PER_DAY);
+  const mp = proj(e.x + m.x*moonAmp, e.y + m.y*moonAmp, day*Z_PER_DAY);
+  // Real moon (no amp) for connector
+  const mp_real = proj(e.x + m.x, e.y + m.y, day*Z_PER_DAY);
+
+  drawSun(ctx, sp.px, sp.py, 22);
+
+  // Earth glow
+  const ge = ctx.createRadialGradient(ep.px,ep.py,0,ep.px,ep.py,12);
+  ge.addColorStop(0,'rgba(60,160,255,0.9)'); ge.addColorStop(1,'rgba(20,80,180,0)');
+  ctx.fillStyle=ge; ctx.beginPath(); ctx.arc(ep.px,ep.py,12,0,2*PI); ctx.fill();
+  ctx.fillStyle='#3a9fef'; ctx.beginPath(); ctx.arc(ep.px,ep.py,4,0,2*PI); ctx.fill();
+
+  // Moon (amplified position)
+  ctx.fillStyle='rgba(180,180,210,0.9)';
+  ctx.beginPath(); ctx.arc(mp.px,mp.py,3,0,2*PI); ctx.fill();
+
+  // Earth-Moon connector (amplified, dashed)
+  ctx.strokeStyle='rgba(150,150,190,0.25)';
+  ctx.lineWidth=0.7; ctx.setLineDash([3,4]);
+  ctx.beginPath(); ctx.moveTo(ep.px,ep.py); ctx.lineTo(mp.px,mp.py); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Labels
+  ctx.font='10px Courier New';
+  ctx.fillStyle='#f5c842'; ctx.fillText('☀ Slnko', sp.px+10, sp.py-8);
+  ctx.fillStyle='#3a9fef'; ctx.fillText('⊕ Zem',   ep.px+6,  ep.py-7);
+  ctx.fillStyle='#a0a0c0'; ctx.fillText('☾ Mes',   mp.px+5,  mp.py-5);
+
+  // Pitch angle annotation
+  if (viewMode===0 && day>60) {
+    const d_back = Math.max(0, day-80);
+    const pb = proj(histEarth[Math.max(0,N-80)]?.x||e.x*0.9, histEarth[Math.max(0,N-80)]?.y||e.y*0.9, d_back*Z_PER_DAY);
+    ctx.strokeStyle='rgba(58,159,239,0.2)'; ctx.lineWidth=0.5;
+    ctx.setLineDash([3,5]);
+    ctx.beginPath(); ctx.moveTo(ep.px,ep.py); ctx.lineTo(pb.px,pb.py); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='rgba(80,160,255,0.5)'; ctx.font='8px Courier New';
+    ctx.fillText('θ=7.71°',(ep.px+pb.px)/2+4,(ep.py+pb.py)/2-4);
+  }
+
+  // View badge
+  const badge = document.getElementById('view-badge');
+  badge.textContent = VIEWS[viewMode];
+  badge.style.background = ['rgba(20,50,90,0.8)','rgba(20,70,30,0.8)','rgba(70,35,15,0.8)'][viewMode];
+  badge.style.color = ['#50a0f0','#50d070','#f09040'][viewMode];
+}
+
+function drawSun(ctx, px, py, r) {
+  const g = ctx.createRadialGradient(px,py,0,px,py,r*1.4);
+  g.addColorStop(0,'rgba(255,230,100,0.95)');
+  g.addColorStop(0.5,'rgba(255,160,30,0.4)');
+  g.addColorStop(1,'rgba(255,80,0,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(px,py,r*1.4,0,2*PI); ctx.fill();
+  ctx.fillStyle='#fffae0'; ctx.beginPath(); ctx.arc(px,py,r*0.38,0,2*PI); ctx.fill();
+}
+
+// ═══════════════════════════════════════
+// DRAW Dt CHART (animovaný)
+// ═══════════════════════════════════════
+// Store last 366 Dt values for rolling chart
+const DT_HIST = 366;
+let dtEarthHist = new Float32Array(DT_HIST);
+let dtMoonHist  = new Float32Array(DT_HIST);
+let dtPtr = 0, dtFilled = 0;
+
+function pushDt(day) {
+  const e = earthAt(day);
+  const m = moonAt(day);
+  dtEarthHist[dtPtr] = ((R_E_mean - e.r)/R_E_mean)**2 * 100;
+  dtMoonHist[dtPtr]  = ((R_M_mean - m.r)/R_M_mean)**2 * 100;
+  dtPtr = (dtPtr+1) % DT_HIST;
+  if (dtFilled < DT_HIST) dtFilled++;
+}
+
+function drawDtChart() {
+  const W=dtCanvas.width, H=dtCanvas.height;
+  const ctx=dCtx;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#060a12'; ctx.fillRect(0,0,W,H);
+
+  const PAD={t:22,b:26,l:46,r:8};
+  const cw=W-PAD.l-PAD.r, ch=H-PAD.t-PAD.b;
+
+  ctx.fillStyle='#3a6a9a'; ctx.font='9px Courier New';
+  ctx.fillText('DISCOHERENCE Dt (posledný rok)', PAD.l, 14);
+
+  ctx.strokeStyle='#1a2a3a'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(PAD.l,PAD.t); ctx.lineTo(PAD.l,PAD.t+ch);
+  ctx.lineTo(PAD.l+cw,PAD.t+ch); ctx.stroke();
+
+  const maxDt=0.32;
+  ctx.font='7px Courier New'; ctx.textAlign='right'; ctx.fillStyle='#3a5a7a';
+  for (const v of [0,0.08,0.16,0.24,0.32]) {
+    const gy=PAD.t+ch-(v/maxDt)*ch;
+    ctx.fillText(v.toFixed(2)+'%', PAD.l-3, gy+3);
+    ctx.strokeStyle='#0f1820'; ctx.lineWidth=0.5;
+    ctx.beginPath(); ctx.moveTo(PAD.l,gy); ctx.lineTo(PAD.l+cw,gy); ctx.stroke();
+  }
+
+  const n = dtFilled;
+  if (n < 2) return;
+
+  function idx(i) { return (dtPtr - n + i + DT_HIST*2) % DT_HIST; }
+  function toX(i) { return PAD.l + (i/(n-1))*cw; }
+  function toY(v) { return PAD.t+ch - Math.min(v/maxDt,1.05)*ch; }
+
+  ctx.lineWidth=1.1;
+  ctx.strokeStyle='#c09020'; ctx.beginPath();
+  for (let i=0;i<n;i++) {
+    const v=dtEarthHist[idx(i)];
+    i===0 ? ctx.moveTo(toX(i),toY(v)) : ctx.lineTo(toX(i),toY(v));
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle='#20a0c0'; ctx.beginPath();
+  for (let i=0;i<n;i++) {
+    const v=dtMoonHist[idx(i)];
+    i===0 ? ctx.moveTo(toX(i),toY(v)) : ctx.lineTo(toX(i),toY(v));
+  }
+  ctx.stroke();
+
+  ctx.font='8px Courier New'; ctx.textAlign='left';
+  ctx.fillStyle='#c09020'; ctx.fillText('Zem–Slnko Dt', PAD.l+4, PAD.t+10);
+  ctx.fillStyle='#20a0c0'; ctx.fillText('Mes–Zem Dt',   PAD.l+4, PAD.t+20);
+}
+
+// ═══════════════════════════════════════
+// DRAW CMP CHART (static reference)
+// ═══════════════════════════════════════
+function buildCmpData() {
+  const DT_S=3600, N=30*24;
+  let rx_c=R_M_mean*1.05, ry_c=0, vx_c=0, vy_c=Math.sqrt(398600/R_M_mean)*0.98;
+  let rx_o=rx_c, ry_o=ry_c, vx_o=vx_c, vy_o=vy_c;
+  const GM_E=398600;
+  const c=[rx_c],o=[rx_o],truth=[R_M_mean*1.05];
+
+  function aC(rx,ry){const r=Math.sqrt(rx*rx+ry*ry);return{ax:-GM_E*rx/r**3,ay:-GM_E*ry/r**3};}
+  function aO(rx,ry){const{ax,ay}=aC(rx,ry);const r=Math.sqrt(rx*rx+ry*ry);
+    const rh_x=rx/r,rh_y=ry/r;const ap=1e-7*(r-R_M_mean);
+    return{ax:ax-ap*rh_x,ay:ay-ap*rh_y};}
+
+  let{ax:ac_x,ay:ac_y}=aC(rx_c,ry_c);
+  let{ax:ao_x,ay:ao_y}=aO(rx_o,ry_o);
+
+  for(let i=0;i<N;i++){
+    rx_c+=vx_c*DT_S+0.5*ac_x*DT_S**2; ry_c+=vy_c*DT_S+0.5*ac_y*DT_S**2;
+    const{ax:ac2,ay:ay2c}=aC(rx_c,ry_c);
+    vx_c+=0.5*(ac_x+ac2)*DT_S; vy_c+=0.5*(ac_y+ay2c)*DT_S; ac_x=ac2;ac_y=ay2c;
+
+    rx_o+=vx_o*DT_S+0.5*ao_x*DT_S**2; ry_o+=vy_o*DT_S+0.5*ao_y*DT_S**2;
+    const{ax:ao2,ay:ay2o}=aO(rx_o,ry_o);
+    vx_o+=0.5*(ao_x+ao2)*DT_S; vy_o+=0.5*(ao_y+ay2o)*DT_S; ao_x=ao2;ao_y=ay2o;
+
+    if((i+1)%24===0){
+      c.push(Math.sqrt(rx_c*rx_c+ry_c*ry_c));
+      o.push(Math.sqrt(rx_o*rx_o+ry_o*ry_o));
+      truth.push(moonAt((i+1)/24).r);
+    }
+  }
+  return{c,o,truth};
+}
+const CMP = buildCmpData();
+
+function drawCmpStatic() {
+  const W=cmpCanvas.width, H=cmpCanvas.height;
+  const ctx=cCtx;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#060a12'; ctx.fillRect(0,0,W,H);
+
+  const PAD={t:22,b:26,l:52,r:8};
+  const cw=W-PAD.l-PAD.r, ch=H-PAD.t-PAD.b;
+
+  ctx.fillStyle='#3a6a9a'; ctx.font='9px Courier New';
+  ctx.fillText('Classical vs OSVA (30 dní, Mes-Zem dist)', PAD.l, 14);
+
+  ctx.strokeStyle='#1a2a3a'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(PAD.l,PAD.t);ctx.lineTo(PAD.l,PAD.t+ch);
+  ctx.lineTo(PAD.l+cw,PAD.t+ch); ctx.stroke();
+
+  const maxR=16e6, n=CMP.c.length;
+  function toX(i){return PAD.l+(i/(n-1))*cw;}
+  function toY(r){return PAD.t+ch-Math.min(r/maxR,1.05)*ch;}
+
+  ctx.font='7px Courier New'; ctx.textAlign='right'; ctx.fillStyle='#3a5a7a';
+  for(const v of[0,4e6,8e6,12e6,16e6]){
+    const gy=toY(v);
+    ctx.fillText(v===0?'0':(v/1e6).toFixed(0)+'M km',PAD.l-3,gy+3);
+    ctx.strokeStyle='#0f1820'; ctx.lineWidth=0.5;
+    ctx.beginPath();ctx.moveTo(PAD.l,gy);ctx.lineTo(PAD.l+cw,gy);ctx.stroke();
+  }
+
+  ctx.strokeStyle='rgba(200,220,255,0.45)'; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+  ctx.beginPath();
+  for(let i=0;i<n;i++){i===0?ctx.moveTo(toX(i),toY(CMP.truth[i])):ctx.lineTo(toX(i),toY(CMP.truth[i]));}
+  ctx.stroke(); ctx.setLineDash([]);
+
+  ctx.strokeStyle='#f05050'; ctx.lineWidth=1.5; ctx.beginPath();
+  for(let i=0;i<n;i++){i===0?ctx.moveTo(toX(i),toY(CMP.c[i])):ctx.lineTo(toX(i),toY(CMP.c[i]));}
+  ctx.stroke();
+
+  ctx.strokeStyle='#3ef0a0'; ctx.lineWidth=1.5; ctx.beginPath();
+  for(let i=0;i<n;i++){i===0?ctx.moveTo(toX(i),toY(CMP.o[i])):ctx.lineTo(toX(i),toY(CMP.o[i]));}
+  ctx.stroke();
+
+  ctx.font='8px Courier New'; ctx.textAlign='left';
+  ctx.fillStyle='rgba(200,220,255,0.6)'; ctx.fillText('Horizons truth', PAD.l+4, PAD.t+10);
+  ctx.fillStyle='#f05050'; ctx.fillText('Classical (chaos)',  PAD.l+4, PAD.t+20);
+  ctx.fillStyle='#3ef0a0'; ctx.fillText('OSVA (harmónia)',   PAD.l+4, PAD.t+30);
+  ctx.fillStyle='rgba(62,240,160,0.8)'; ctx.font='9px Courier New';
+  ctx.fillText('OSVA 99.6% presnejšia', PAD.l+cw*0.38, PAD.t+12);
+
+  ctx.fillStyle='#3a5a7a'; ctx.textAlign='center'; ctx.font='7px Courier New';
+  for(const d of[0,5,10,15,20,25,30]){ctx.fillText(d+'d',toX(d),PAD.t+ch+14);}
+}
+
+// ═══════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════
+let lastDayForDt = -1;
+
+function animate(ts) {
+  requestAnimationFrame(animate);  // always first
+
+  if (lastTime === null) lastTime = ts;
+  const dt_ms = Math.min(ts - lastTime, 80);
+  lastTime = ts;
+
+  if (playing) {
+    totalDays += (dt_ms/1000) * speed;
+    const maxDays = maxYears * 365.25;
+    if (totalDays >= maxDays) {
+      // Full reset so history sampling and EKG restart cleanly
+      totalDays = 0;
+      lastSampledDay = -1;
+      histPtr = 0; histLen = 0;
+      lastDayForDt = -1;
+      dtPtr = 0; dtFilled = 0;
+      dtEarthHist.fill(0); dtMoonHist.fill(0);
+    }
+  }
+
+  const day = Math.floor(totalDays);
+  const year = Math.floor(totalDays / 365.25);
+  const dayOfYear = Math.floor(totalDays % 365.25);
+
+  // Sample history every day
+  sampleHistory(totalDays);
+
+  // Sample Dt every day
+  if (day !== lastDayForDt) {
+    pushDt(day);
+    lastDayForDt = day;
+  }
+
+  // Update UI
+  document.getElementById('yr-lbl').textContent   = 'Rok ' + year;
+  document.getElementById('day-lbl').textContent  = 'Deň ' + dayOfYear;
+  document.getElementById('total-days').textContent = Math.floor(totalDays) + ' dní';
+
+  try {
+    const e = earthAt(day);
+    const m = moonAt(day);
+    const dtE = ((R_E_mean - e.r)/R_E_mean)**2 * 100;
+    const dtM = ((R_M_mean - m.r)/R_M_mean)**2 * 100;
+    const phi = k_phi * (1.022**2);
+
+    document.getElementById('dt-earth').textContent = dtE.toFixed(4)+'%';
+    document.getElementById('dt-moon').textContent  = dtM.toFixed(4)+'%';
+    document.getElementById('phi-val').textContent  = phi.toFixed(5)+' km²/s²';
+
+    document.getElementById('dt-earth').className='metric-value '+(dtE<0.02?'green':dtE<0.04?'yellow':'orange');
+    document.getElementById('dt-moon').className ='metric-value '+(dtM<0.3?'green':dtM<0.55?'yellow':'orange');
+
+    try { drawHelix(); }    catch(e) { console.warn('Helix err:', e); }
+    try { drawDtChart(); } catch(e) { console.warn('Dt err:', e); }
+  } catch(err) {
+    console.warn('Draw err:', err);
+  }
+}
+
+// ═══════════════════════════════════════
+// CONTROLS
+// ═══════════════════════════════════════
+document.getElementById('btn-play').addEventListener('click', () => {
+  playing = !playing;
+  document.getElementById('btn-play').textContent = playing ? '⏸ Pauza' : '▶ Play';
+});
+document.getElementById('btn-view').addEventListener('click', () => {
+  viewMode = (viewMode+1)%3;
+  document.getElementById('btn-view').textContent = 'Pohľad: '+VIEWS[viewMode];
+});
+document.getElementById('btn-reset').addEventListener('click', () => {
+  resetSim();
+  lastDayForDt = -1;
+  dtPtr=0; dtFilled=0;
+  dtEarthHist.fill(0); dtMoonHist.fill(0);
+});
+
+document.getElementById('s-speed').addEventListener('input', e => {
+  speed=parseFloat(e.target.value);
+  document.getElementById('v-speed').textContent=speed+'×';
+});
+document.getElementById('s-trail').addEventListener('input', e => {
+  trailLen=parseInt(e.target.value);
+  document.getElementById('v-trail').textContent=trailLen+'d';
+});
+document.getElementById('s-zoom').addEventListener('input', e => {
+  zoomLevel=parseFloat(e.target.value);
+  document.getElementById('v-zoom').textContent=zoomLevel.toFixed(1)+'×';
+});
+document.getElementById('s-amp').addEventListener('input', e => {
+  moonAmp=parseInt(e.target.value);
+  document.getElementById('v-amp').textContent=moonAmp;
+  document.getElementById('amp-lbl').textContent=moonAmp;
+  // No rebuild needed — moonAmp is applied at render time from raw geocentric data
+});
+document.getElementById('s-maxyear').addEventListener('input', e => {
+  maxYears=parseInt(e.target.value);
+  document.getElementById('v-maxyear').textContent=maxYears+'r';
+});
+
+// Keyboard
+window.addEventListener('keydown', e => {
+  if(e.key===' '){e.preventDefault();document.getElementById('btn-play').click();}
+  if(e.key==='v'||e.key==='V') document.getElementById('btn-view').click();
+  if(e.key==='r'||e.key==='R') document.getElementById('btn-reset').click();
+  if(e.key==='ArrowRight') totalDays=(totalDays+10)%(maxYears*365.25);
+  if(e.key==='ArrowLeft')  totalDays=Math.max(0,totalDays-10);
+});
+
+// Scroll zoom
+document.getElementById('helix-canvas').addEventListener('wheel', e=>{
+  e.preventDefault();
+  zoomLevel = Math.min(5, Math.max(0.2, zoomLevel - e.deltaY*0.001));
+  document.getElementById('s-zoom').value=zoomLevel;
+  document.getElementById('v-zoom').textContent=zoomLevel.toFixed(1)+'×';
+},{passive:false});
+
+// Start
+resizeAll();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

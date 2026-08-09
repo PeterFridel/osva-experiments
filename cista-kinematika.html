@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<title>OSVA Geometrický Usmerňovač Chaosu (Mikro) - ČISTÁ KINEMATIKA</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { 
+    background: #080c14; 
+    color: #e0e8f0; 
+    font-family: 'Courier New', monospace; 
+    overflow: hidden; 
+    height: 100vh; 
+    width: 100vw; 
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  
+  #hud {
+    position: absolute;
+    top: 20px; left: 20px;
+    background: rgba(13, 18, 32, 0.85);
+    border: 1px solid #1e3050;
+    padding: 15px;
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  h1 { font-size: 14px; color: #ffb040; margin-bottom: 10px; letter-spacing: 1px; }
+  .stat-row { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 12px; }
+  .val { font-weight: bold; color: #a0c0ff; }
+  
+  #controls {
+    position: absolute;
+    bottom: 20px; left: 20px;
+    background: rgba(13, 18, 32, 0.85);
+    border: 1px solid #1e3050;
+    padding: 15px;
+    border-radius: 4px;
+    z-index: 10;
+    font-size: 12px;
+  }
+  input[type=range] { width: 150px; vertical-align: middle; margin-left: 10px; }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <h1>OSVA SOLID-STATE GENERÁTOR <br><span style="color:#00ffcc; font-size:10px;">(BEZ UMELÝCH STIEN)</span></h1>
+  <div class="stat-row"><span>Architektúra:</span><span class="val">4-Mat Helix (Jitterbug)</span></div>
+  <div class="stat-row"><span>θ_pitch (Uhol prechodu):</span><span class="val">67.5°</span></div>
+  <div class="stat-row"><span>Počet elektrónov:</span><span class="val" id="val-count">0</span></div>
+  <br>
+  <div class="stat-row"><span>Vnútorná Diskoherencia D_t:</span><span class="val" id="val-dt">0.000</span></div>
+  <div class="stat-row"><span>Koherenčný Tok (Elektrina):</span><span class="val" id="val-flow" style="color:#40ff80;">0.000</span></div>
+</div>
+
+<div id="controls">
+  <div>Entropia prostredia (I_in): <input type="range" id="slider-chaos" min="0" max="2.0" step="0.05" value="0.8"> <span id="v-chaos">0.8</span></div>
+  <div style="margin-top:10px;">Hysterézna brzda φ (τ): <input type="range" id="slider-phi" min="0" max="0.5" step="0.01" value="0.15"> <span id="v-phi">0.15</span></div>
+</div>
+
+<canvas id="helixCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('helixCanvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+// UI Elements
+const uiChaos = document.getElementById('slider-chaos');
+const uiPhi = document.getElementById('slider-phi');
+const vChaos = document.getElementById('v-chaos');
+const vPhi = document.getElementById('v-phi');
+const statDt = document.getElementById('val-dt');
+const statFlow = document.getElementById('val-flow');
+
+// OSVA Tenzory & Geometria
+const pitchAngle = 67.5 * (Math.PI / 180); 
+const F_W_mag = 0.08; 
+const helixRadius = 80;
+const helixFreq = 0.015;
+
+let particles = [];
+const NUM_PARTICLES = 600;
+document.getElementById('val-count').innerText = NUM_PARTICLES;
+
+for(let i=0; i<NUM_PARTICLES; i++) {
+  particles.push({
+    x: (Math.random()-0.5)*200,
+    y: (Math.random()-0.5)*200,
+    z: Math.random()*2000,
+    vx: 0, vy: 0, vz: 0
+  });
+}
+
+// 3D Kamera a Projekcia
+let camZ = 0;
+function project3D(x, y, z) {
+  const relZ = z - camZ;
+  let viewZ = relZ;
+  if(viewZ < 0) viewZ += 2000;
+  if(viewZ > 2000) viewZ -= 2000;
+  
+  const scale = 600 / (viewZ + 300);
+  return {
+    px: W/2 + x * scale,
+    py: H/2 + y * scale,
+    s: scale,
+    alpha: Math.min(1, Math.max(0.1, 1 - (viewZ / 1800)))
+  };
+}
+
+// OSVA RK4 Integrátor
+function updatePhysics() {
+  const chaosAmp = parseFloat(uiChaos.value);
+  const k_phi = parseFloat(uiPhi.value);
+  vChaos.innerText = chaosAmp.toFixed(2);
+  vPhi.innerText = k_phi.toFixed(2);
+
+  let totalFlow = 0;
+  let totalDt = 0;
+
+  particles.forEach(p => {
+    // 1. Zadefinovanie S-Vektora
+    const h_dx = -Math.sin(p.z * helixFreq);
+    const h_dy = Math.cos(p.z * helixFreq);
+    const h_dz = Math.tan(pitchAngle);
+    const len = Math.sqrt(h_dx*h_dx + h_dy*h_dy + h_dz*h_dz);
+    const Sx = h_dx / len, Sy = h_dy / len, Sz = h_dz / len;
+
+    // 2. F_W (Sila 4-materiálovej asymetrie)
+    const Fwx = Sx * F_W_mag;
+    const Fwy = Sy * F_W_mag;
+    const Fwz = Sz * F_W_mag;
+
+    // 3. F_chaos (Vonkajší termodynamický šum)
+    const Fcx = (Math.random()-0.5) * 2 * chaosAmp;
+    const Fcy = (Math.random()-0.5) * 2 * chaosAmp;
+    const Fcz = (Math.random()-0.5) * 2 * chaosAmp;
+
+    // 4. F_phi (Hysterézna brzda / Časové oneskorenie)
+    const v_dot_S = p.vx*Sx + p.vy*Sy + p.vz*Sz; 
+    let v_dev_x = p.vx - v_dot_S * Sx;
+    let v_dev_y = p.vy - v_dot_S * Sy;
+    let v_dev_z = p.vz - v_dot_S * Sz;
+
+    let asymK = (v_dot_S < 0) ? k_phi * 8 : k_phi; 
+    const Fpx = -asymK * v_dev_x;
+    const Fpy = -asymK * v_dev_y;
+    const Fpz = -asymK * v_dev_z - ((v_dot_S < 0) ? asymK * p.vz * 0.5 : 0);
+
+    // Kvantifikácia Dt
+    const dtInst = Math.sqrt(v_dev_x*v_dev_x + v_dev_y*v_dev_y + v_dev_z*v_dev_z);
+    
+    // Integrácia
+    p.vx += Fwx + Fcx + Fpx;
+    p.vy += Fwy + Fcy + Fpy;
+    p.vz += Fwz + Fcz + Fpz;
+
+    // --- OSVA Topologický Gradient (Namiesto umelej klietky) ---
+    // Simuluje "lievik" hlavného prúdu. Čím ďalej častica ujde, tým silnejšie ju
+    // geometrický odpor poľa ťahá späť k stredu, bez ostrých nárazov na stenu.
+    const rCurrent = Math.sqrt(p.x*p.x + p.y*p.y);
+    if (rCurrent > 0) {
+        const pullStrength = rCurrent * 0.00015; // Jemný gradient odporu
+        p.vx -= (p.x / rCurrent) * pullStrength;
+        p.vy -= (p.y / rCurrent) * pullStrength;
+    }
+    // -------------------------------------------------------------
+
+    // Limit rýchlosti (capping)
+    const maxV = 15;
+    const curV = Math.sqrt(p.vx*p.vx + p.vy*p.vy + p.vz*p.vz);
+    if(curV > maxV) { p.vx = (p.vx/curV)*maxV; p.vy = (p.vy/curV)*maxV; p.vz = (p.vz/curV)*maxV; }
+
+    p.x += p.vx; p.y += p.vy; p.z += p.vz;
+    
+    if(p.z > 2000) p.z -= 2000;
+    if(p.z < 0) p.z += 2000;
+
+    totalFlow += p.vz;
+    totalDt += dtInst;
+  });
+
+  camZ += 2;
+  if(camZ > 2000) camZ -= 2000;
+
+  statFlow.innerText = (totalFlow / NUM_PARTICLES).toFixed(3);
+  statDt.innerText = (totalDt / NUM_PARTICLES).toFixed(3);
+}
+
+function render() {
+  ctx.fillStyle = 'rgba(8, 12, 20, 0.25)';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.lineWidth = 1;
+  for(let z = 0; z < 2000; z += 15) {
+    const pt1 = project3D(Math.cos(z*helixFreq)*helixRadius, Math.sin(z*helixFreq)*helixRadius, z);
+    const pt2 = project3D(Math.cos((z+15)*helixFreq)*helixRadius, Math.sin((z+15)*helixFreq)*helixRadius, z+15);
+    
+    if(pt1.s > 0 && pt2.s > 0) {
+      ctx.strokeStyle = `rgba(30, 48, 80, ${pt1.alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(pt1.px, pt1.py);
+      ctx.lineTo(pt2.px, pt2.py);
+      ctx.stroke();
+    }
+  }
+
+  particles.forEach(p => {
+    const pt = project3D(p.x, p.y, p.z);
+    if(pt.s <= 0) return;
+
+    const flowRatio = Math.max(0, p.vz / 10);
+    const hue = Math.max(0, 220 - (flowRatio * 160)); 
+    const lum = 50 + (flowRatio * 40);
+
+    ctx.fillStyle = `hsla(${hue}, 100%, ${lum}%, ${pt.alpha})`;
+    ctx.beginPath();
+    ctx.arc(pt.px, pt.py, Math.max(0.5, pt.s * 1.5), 0, Math.PI*2);
+    ctx.fill();
+  });
+}
+
+function loop() {
+  updatePhysics();
+  render();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>

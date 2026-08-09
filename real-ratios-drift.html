@@ -1,0 +1,158 @@
+<div style="padding: 1rem 0;">
+<h2 class="sr-only">Stabilný model Slnko-Zem-Mesiac s reálnymi pomermi, zobrazujúci živý drift energie ako mieru správnosti.</h2>
+
+<div style="display:flex; gap:12px; align-items:center; margin-bottom:1rem; flex-wrap:wrap;">
+  <button id="playBtn" style="min-width:90px;"><i class="ti ti-player-play" aria-hidden="true"></i> play</button>
+  <button id="resetBtn"><i class="ti ti-refresh" aria-hidden="true"></i> reset</button>
+  <label style="font-size:14px; color:var(--color-text-secondary);">rýchlosť</label>
+  <input type="range" id="speed" min="1" max="40" value="15" step="1" style="flex:1; min-width:120px;" />
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px;">
+  <div style="background:var(--color-background-secondary); border-radius:var(--border-radius-lg); padding:12px;">
+    <div style="font-size:14px; font-weight:500; margin-bottom:2px;">Celý pohľad — Slnko + Zem</div>
+    <div style="font-size:13px; color:var(--color-text-secondary); margin-bottom:8px;">reálne pomery, Mesiac splýva so Zemou</div>
+    <canvas id="c1" width="300" height="300" style="width:100%; height:auto; display:block;"></canvas>
+  </div>
+  <div style="background:var(--color-background-secondary); border-radius:var(--border-radius-lg); padding:12px;">
+    <div style="font-size:14px; font-weight:500; margin-bottom:2px;">Priblížené na Zem — vidno Mesiac</div>
+    <div style="font-size:13px; color:var(--color-text-secondary); margin-bottom:8px;">kamera drží Zem, Mesiac okolo nej</div>
+    <canvas id="c2" width="300" height="300" style="width:100%; height:auto; display:block;"></canvas>
+  </div>
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin-top:14px;">
+  <div style="background:var(--color-background-secondary); border-radius:var(--border-radius-md); padding:1rem;">
+    <div style="font-size:13px; color:var(--color-text-secondary);">drift energie</div>
+    <div id="drift" style="font-size:24px; font-weight:500;">—</div>
+  </div>
+  <div style="background:var(--color-background-secondary); border-radius:var(--border-radius-md); padding:1rem;">
+    <div style="font-size:13px; color:var(--color-text-secondary);">simulovaný čas</div>
+    <div id="time" style="font-size:24px; font-weight:500;">0 r</div>
+  </div>
+  <div style="background:var(--color-background-secondary); border-radius:var(--border-radius-md); padding:1rem;">
+    <div style="font-size:13px; color:var(--color-text-secondary);">Zem–Slnko</div>
+    <div id="ed" style="font-size:24px; font-weight:500;">1.000 AU</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const TAU=6.2831853;
+  const G=6.674e-11;
+  const m=[1.98892e30, 5.9722e24, 7.342e22];
+  const AU=1.495978707e11;
+  const MOON=3.844e8;
+
+  function init(){
+    let b=[
+      {x:0,y:0,vx:0,vy:0},
+      {x:AU,y:0,vx:0,vy:29780},
+      {x:AU+MOON,y:0,vx:0,vy:29780+1022},
+    ];
+    let px=0,py=0;
+    for(let i=0;i<3;i++){px+=m[i]*b[i].vx; py+=m[i]*b[i].vy;}
+    b[0].vx-=px/m[0]; b[0].vy-=py/m[0];
+    return b;
+  }
+
+  const dt=3600;
+  function acc(b){
+    const a=[{x:0,y:0},{x:0,y:0},{x:0,y:0}];
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+      if(i===j)continue;
+      const dx=b[j].x-b[i].x, dy=b[j].y-b[i].y;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      const f=G*m[j]/(d*d*d);
+      a[i].x+=f*dx; a[i].y+=f*dy;
+    }
+    return a;
+  }
+  function copy(b){return b.map(o=>({x:o.x,y:o.y,vx:o.vx,vy:o.vy}));}
+  function addStateDeriv(b){
+    const a=acc(b);
+    return b.map((o,i)=>({x:o.vx,y:o.vy,vx:a[i].x,vy:a[i].y}));
+  }
+  function step(b){
+    const k1=addStateDeriv(b);
+    const b2=b.map((o,i)=>({x:o.x+0.5*dt*k1[i].x,y:o.y+0.5*dt*k1[i].y,vx:o.vx+0.5*dt*k1[i].vx,vy:o.vy+0.5*dt*k1[i].vy}));
+    const k2=addStateDeriv(b2);
+    const b3=b.map((o,i)=>({x:o.x+0.5*dt*k2[i].x,y:o.y+0.5*dt*k2[i].y,vx:o.vx+0.5*dt*k2[i].vx,vy:o.vy+0.5*dt*k2[i].vy}));
+    const k3=addStateDeriv(b3);
+    const b4=b.map((o,i)=>({x:o.x+dt*k3[i].x,y:o.y+dt*k3[i].y,vx:o.vx+dt*k3[i].vx,vy:o.vy+dt*k3[i].vy}));
+    const k4=addStateDeriv(b4);
+    for(let i=0;i<3;i++){
+      b[i].x+=(dt/6)*(k1[i].x+2*k2[i].x+2*k3[i].x+k4[i].x);
+      b[i].y+=(dt/6)*(k1[i].y+2*k2[i].y+2*k3[i].y+k4[i].y);
+      b[i].vx+=(dt/6)*(k1[i].vx+2*k2[i].vx+2*k3[i].vx+k4[i].vx);
+      b[i].vy+=(dt/6)*(k1[i].vy+2*k2[i].vy+2*k3[i].vy+k4[i].vy);
+    }
+  }
+  function energy(b){
+    let KE=0,PE=0;
+    for(let i=0;i<3;i++)KE+=0.5*m[i]*(b[i].vx*b[i].vx+b[i].vy*b[i].vy);
+    for(let i=0;i<3;i++)for(let j=i+1;j<3;j++){
+      const dx=b[j].x-b[i].x, dy=b[j].y-b[i].y;
+      PE-=G*m[i]*m[j]/Math.sqrt(dx*dx+dy*dy);
+    }
+    return KE+PE;
+  }
+
+  let b=init(), E0=energy(b), simHours=0;
+  let trailE=[];
+  let playing=false, raf=null;
+  const colSun='#EF9F27', colEarth='#378ADD', colMoon='#888780';
+  const c1=document.getElementById('c1').getContext('2d');
+  const c2=document.getElementById('c2').getContext('2d');
+
+  function drawFull(){
+    const sc=110/AU, cx=150, cy=150;
+    c1.clearRect(0,0,300,300);
+    c1.strokeStyle=colEarth; c1.globalAlpha=0.3; c1.lineWidth=1; c1.beginPath();
+    for(let k=0;k<trailE.length;k++){const px=cx+trailE[k].x*sc,py=cy-trailE[k].y*sc; if(k===0)c1.moveTo(px,py);else c1.lineTo(px,py);}
+    c1.stroke(); c1.globalAlpha=1;
+    c1.fillStyle=colSun; c1.beginPath(); c1.arc(cx+b[0].x*sc,cy-b[0].y*sc,8,0,TAU); c1.fill();
+    c1.fillStyle=colEarth; c1.beginPath(); c1.arc(cx+b[1].x*sc,cy-b[1].y*sc,4,0,TAU); c1.fill();
+    c1.fillStyle=colMoon; c1.beginPath(); c1.arc(cx+b[2].x*sc,cy-b[2].y*sc,2,0,TAU); c1.fill();
+  }
+  function drawZoom(){
+    const sc=80/MOON, cx=150, cy=150;
+    const ex=b[1].x, ey=b[1].y;
+    c2.clearRect(0,0,300,300);
+    c2.fillStyle=colEarth; c2.beginPath(); c2.arc(cx,cy,7,0,TAU); c2.fill();
+    const mx=cx+(b[2].x-ex)*sc, my=cy-(b[2].y-ey)*sc;
+    c2.strokeStyle=colMoon; c2.globalAlpha=0.5; c2.lineWidth=1;
+    c2.beginPath(); c2.arc(cx,cy,(MOON)*sc,0,TAU); c2.stroke(); c2.globalAlpha=1;
+    c2.fillStyle=colMoon; c2.beginPath(); c2.arc(mx,my,4,0,TAU); c2.fill();
+  }
+
+  function frame(){
+    const sub=parseInt(document.getElementById('speed').value)*6;
+    for(let k=0;k<sub;k++){ step(b); simHours+=dt/3600; }
+    trailE.push({x:b[1].x,y:b[1].y}); if(trailE.length>2000)trailE.shift();
+    drawFull(); drawZoom();
+    const drift=Math.abs((energy(b)-E0)/E0)*100;
+    document.getElementById('drift').textContent=drift.toFixed(6)+'%';
+    document.getElementById('time').textContent=(simHours/8766).toFixed(1)+' r';
+    const ed=Math.sqrt((b[1].x-b[0].x)**2+(b[1].y-b[0].y)**2)/AU;
+    document.getElementById('ed').textContent=ed.toFixed(3)+' AU';
+    if(playing)raf=requestAnimationFrame(frame);
+  }
+
+  document.getElementById('playBtn').onclick=function(){
+    playing=!playing;
+    this.innerHTML=playing?'<i class="ti ti-player-pause"></i> pauza':'<i class="ti ti-player-play"></i> play';
+    if(playing)frame(); else if(raf)cancelAnimationFrame(raf);
+  };
+  document.getElementById('resetBtn').onclick=function(){
+    b=init(); E0=energy(b); simHours=0; trailE=[];
+    drawFull(); drawZoom();
+    document.getElementById('drift').textContent='—';
+    document.getElementById('time').textContent='0 r';
+    document.getElementById('ed').textContent='1.000 AU';
+  };
+
+  drawFull(); drawZoom();
+})();
+</script>
+</div>

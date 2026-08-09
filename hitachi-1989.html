@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <title>OSVA: Kauzálna Dekonštrukcia Hitachi 1989</title>
+    <style>
+        body {
+            background-color: #050505; color: #00ffcc; font-family: 'Courier New', Courier, monospace;
+            margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center;
+        }
+        .container { display: flex; flex-direction: column; gap: 15px; max-width: 950px; width: 100%; }
+        
+        .top-bar { display: flex; justify-content: flex-end; width: 100%; max-width: 950px; margin-bottom: -10px; }
+        .lang-btn { background: #111; color: #888; border: 1px solid #333; padding: 5px 15px; cursor: pointer; font-weight: bold; }
+        .lang-btn.active { background: #00ffcc; color: #000; }
+        
+        .panel {
+            border: 1px solid #222; background: #080808; padding: 10px;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5); position: relative;
+        }
+        .panel-header {
+            font-size: 11px; color: #666; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px;
+            display: flex; justify-content: space-between;
+        }
+        
+        canvas { display: block; background-color: #000; width: 100%; height: auto; border: 1px solid #111; }
+        
+        .controls {
+            display: flex; gap: 15px; background: #0a0a0a; padding: 15px; border: 1px solid #222;
+        }
+        .col { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+        
+        .mode-btn {
+            width: 100%; padding: 8px; text-align: left; background: #151515; color: #666;
+            cursor: pointer; font-weight: bold; font-size: 12px; border: 1px solid #222; transition: 0.2s;
+        }
+        .mode-btn:hover { background: #222; color: #ccc; }
+        .mode-btn.active { background: #00ffcc; color: #000; border-color: #00ffcc; }
+        
+        .telemetry { background: #050505; border: 1px solid #222; padding: 10px; display: flex; justify-content: space-between; }
+        .telemetry div { font-size: 12px; color: #888; }
+        .telemetry span { color: #fff; font-weight: bold; font-size: 16px; display: block; margin-top: 4px;}
+        
+        button.action {
+            background-color: #111; color: #00ffcc; border: 1px solid #00ffcc;
+            padding: 10px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 12px;
+        }
+        button.action:hover { background-color: #00ffcc; color: #000; }
+        
+        .export-btn {
+            background: transparent; color: #aaa; border: 1px solid #444; font-size: 10px; padding: 3px 8px; cursor: pointer;
+        }
+        .export-btn:hover { background: #333; color: #fff; }
+        
+        .batch-group { display: flex; gap: 5px; }
+        .batch-group button { flex: 1; padding: 8px; font-size: 11px; background: #1a1a1a; color: #888; border: 1px solid #333; cursor: pointer;}
+        .batch-group button:hover { background: #00ffcc; color: #000; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <button id="langSK" class="lang-btn active">SK</button>
+        <button id="langEN" class="lang-btn">EN</button>
+    </div>
+
+    <h2 id="tMain" style="margin-bottom: 10px; text-shadow: 0 0 10px #00ffcc; text-align: center;">Hitachi 1989: Plynulý Crossover a Hysterézia</h2>
+    
+    <div class="container">
+        <div class="panel">
+            <div class="panel-header" id="tCam1">Kamera 1: Profil letu (Topológia poľa a 3D Helix)</div>
+            <canvas id="topCanvas" width="900" height="400"></canvas>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <span id="tCam2">Kamera 2: Kumulatívny 2D Detektor (Záznamová doska)</span>
+                <button id="exportBtn" class="export-btn">Export .PNG</button>
+            </div>
+            <canvas id="detCanvas" width="900" height="200"></canvas>
+        </div>
+
+        <div class="telemetry">
+            <div><span id="tHits" style="font-size:12px; font-weight:normal; color:#888;">Dopady (Pamäť):</span><span id="valHits">0</span></div>
+            <div style="text-align: center;"><span id="tDt" style="font-size:12px; font-weight:normal; color:#888;">Stav Diskoherencie (Dt):</span><span id="valDt" style="color: #ff3333;">Vysoká (Entropia)</span></div>
+            <div style="text-align: right;"><span id="tTop" style="font-size:12px; font-weight:normal; color:#888;">Topológia poľa:</span><span id="valHyst" style="color: #ff3333;">Pasívny priestor</span></div>
+        </div>
+
+        <div class="controls">
+            <div class="col" style="flex: 1.2;">
+                <div class="panel-header" id="tField">Fyzikálny stav priestoru</div>
+                <button id="testA" class="mode-btn">Test A: Prázdna trubica</button>
+                <button id="testB" class="mode-btn">Test B: Vlákno 0V (Iba tieň hmoty)</button>
+                <button id="testC" class="mode-btn active">Test C: Vlákno 10V (OSVA Laminárne pole)</button>
+            </div>
+            <div class="col" style="flex: 1.5; justify-content: flex-end;">
+                <div class="panel-header" id="tBatch">Fázovaná Emisia (Auto-Stop)</div>
+                <div class="batch-group">
+                    <button id="b100">100</button>
+                    <button id="b3000">3 000</button>
+                    <button id="b70000">70 000</button>
+                </div>
+                <div style="display:flex; gap:10px; margin-top:5px;">
+                    <button id="fireBtn" class="action" style="flex:2;">Spustiť Konštantnú Emisiu</button>
+                    <button id="clearBtn" class="action" style="flex:1; color:#666; border-color:#333; background:#111;" id="tClear">Vyčistiť</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- JAZYKOVÝ SLOVNÍK ---
+    const dict = {
+        sk: {
+            tMain: "Hitachi 1989: Plynulý Crossover a Hysterézia",
+            tCam1: "Kamera 1: Profil letu (Topológia poľa a 3D Helix)",
+            tCam2: "Kamera 2: Kumulatívny 2D Detektor (Záznamová doska)",
+            tHits: "Dopady (Pamäť):",
+            tDt: "Stav Diskoherencie (Dt):",
+            tTop: "Topológia poľa:",
+            tField: "Fyzikálny stav priestoru",
+            testA: "Test A: Prázdna trubica",
+            testB: "Test B: Vlákno 0V (Iba tieň hmoty)",
+            testC: "Test C: Vlákno 10V (OSVA Laminárne pole)",
+            tBatch: "Fázovaná Emisia (Exaktný Auto-Stop)",
+            fireOn: "Zastaviť Emisiu",
+            fireOff: "Spustiť Konštantnú Emisiu",
+            tClear: "Vyčistiť Systém",
+            dtHigh: "Vysoká (Entropia)",
+            dtLow: "Asymptoticky klesá k 0",
+            topPas: "Pasívny priestor",
+            topAct: "Aktívna šošovka (Prekríženie)"
+        },
+        en: {
+            tMain: "Hitachi 1989: Smooth Crossover and Hysteresis",
+            tCam1: "Camera 1: Flight Profile (Field Topology & 3D Helix)",
+            tCam2: "Camera 2: Cumulative 2D Detector (Record Plate)",
+            tHits: "Impacts (Memory):",
+            tDt: "Decoherence State (Dt):",
+            tTop: "Field Topology:",
+            tField: "Physical State of Space",
+            testA: "Test A: Empty Tube (Vacuum)",
+            testB: "Test B: Wire 0V (Physical Shadow Only)",
+            testC: "Test C: Wire 10V (OSVA Laminar Field)",
+            tBatch: "Phased Emission (Exact Auto-Stop)",
+            fireOn: "Stop Emission",
+            fireOff: "Start Constant Emission",
+            tClear: "Clear System",
+            dtHigh: "High (Entropy)",
+            dtLow: "Asymptotically falling to 0",
+            topPas: "Passive Space",
+            topAct: "Active Lens (Crossover)"
+        }
+    };
+
+    let currentLang = 'sk';
+    
+    function updateLang(lang) {
+        currentLang = lang;
+        document.getElementById('langSK').className = lang === 'sk' ? "lang-btn active" : "lang-btn";
+        document.getElementById('langEN').className = lang === 'en' ? "lang-btn active" : "lang-btn";
+        
+        document.getElementById('tMain').innerText = dict[lang].tMain;
+        document.getElementById('tCam1').innerText = dict[lang].tCam1;
+        document.getElementById('tCam2').innerText = dict[lang].tCam2;
+        document.getElementById('tHits').innerText = dict[lang].tHits;
+        document.getElementById('tDt').innerText = dict[lang].tDt;
+        document.getElementById('tTop').innerText = dict[lang].tTop;
+        document.getElementById('tField').innerText = dict[lang].tField;
+        document.getElementById('testA').innerText = dict[lang].testA;
+        document.getElementById('testB').innerText = dict[lang].testB;
+        document.getElementById('testC').innerText = dict[lang].testC;
+        document.getElementById('tBatch').innerText = dict[lang].tBatch;
+        document.getElementById('clearBtn').innerText = dict[lang].tClear;
+        
+        document.getElementById('fireBtn').innerText = isFiring ? dict[lang].fireOn : dict[lang].fireOff;
+        updateTelemetryText();
+    }
+
+    document.getElementById('langSK').addEventListener('click', () => updateLang('sk'));
+    document.getElementById('langEN').addEventListener('click', () => updateLang('en'));
+
+    // --- Fyzika a Systém ---
+    const topCanvas = document.getElementById('topCanvas');
+    const tCtx = topCanvas.getContext('2d');
+    const detCanvas = document.getElementById('detCanvas');
+    const dCtx = detCanvas.getContext('2d');
+    
+    let activeTest = 'C'; 
+    let isFiring = false;
+    let totalHits = 0;
+    let targetLimit = Infinity; 
+    
+    const WIRE_X = 450; 
+    const CENTER_Y = 200; 
+    const ATRACTORS = [80, 140, 200, 260, 320]; 
+
+    let particles = [];
+    dCtx.fillStyle = '#020202';
+    dCtx.fillRect(0, 0, 900, 200);
+
+    function updateTelemetryText() {
+        let hystEl = document.getElementById('valHyst');
+        let dtEl = document.getElementById('valDt');
+        if(activeTest === 'C') { 
+            hystEl.innerText = dict[currentLang].topAct; hystEl.style.color = "#00ffcc"; 
+            dtEl.innerText = dict[currentLang].dtLow; dtEl.style.color = "#00ffcc";
+        } else { 
+            hystEl.innerText = dict[currentLang].topPas; hystEl.style.color = "#ff3333"; 
+            dtEl.innerText = dict[currentLang].dtHigh; dtEl.style.color = "#ff3333";
+        }
+    }
+
+    function setTest(test) {
+        activeTest = test;
+        document.getElementById('testA').className = test === 'A' ? "mode-btn active" : "mode-btn";
+        document.getElementById('testB').className = test === 'B' ? "mode-btn active" : "mode-btn";
+        document.getElementById('testC').className = test === 'C' ? "mode-btn active" : "mode-btn";
+        updateTelemetryText();
+        clearSystem();
+    }
+    document.getElementById('testA').addEventListener('click', () => setTest('A'));
+    document.getElementById('testB').addEventListener('click', () => setTest('B'));
+    document.getElementById('testC').addEventListener('click', () => setTest('C'));
+
+    // --- Exaktný Auto-Stop (Pridávanie presných dávok) ---
+    function startBatch(amount) {
+        targetLimit = (targetLimit === Infinity ? totalHits : targetLimit) + amount;
+        isFiring = true;
+        document.getElementById('fireBtn').innerText = dict[currentLang].fireOn;
+        document.getElementById('fireBtn').style.background = "#00ffcc";
+        document.getElementById('fireBtn').style.color = "#000";
+    }
+    document.getElementById('b100').addEventListener('click', () => startBatch(100));
+    document.getElementById('b3000').addEventListener('click', () => startBatch(3000));
+    document.getElementById('b70000').addEventListener('click', () => startBatch(70000));
+
+    document.getElementById('fireBtn').addEventListener('click', (e) => {
+        isFiring = !isFiring;
+        targetLimit = Infinity; // Manuálne spustenie/zastavenie zruší limit
+        e.target.innerText = isFiring ? dict[currentLang].fireOn : dict[currentLang].fireOff;
+        e.target.style.background = isFiring ? "#00ffcc" : "#111";
+        e.target.style.color = isFiring ? "#000" : "#00ffcc";
+    });
+
+    // --- Export Obrazu (Snapshot) ---
+    document.getElementById('exportBtn').addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.download = `OSVA_Hitachi_${activeTest}_${totalHits}_hits.png`;
+        link.href = detCanvas.toDataURL("image/png");
+        link.click();
+    });
+
+    function clearSystem() {
+        totalHits = 0;
+        targetLimit = Infinity;
+        isFiring = false;
+        document.getElementById('fireBtn').innerText = dict[currentLang].fireOff;
+        document.getElementById('fireBtn').style.background = "#111";
+        document.getElementById('fireBtn').style.color = "#00ffcc";
+        particles = [];
+        document.getElementById('valHits').innerText = "0";
+        dCtx.fillStyle = '#020202';
+        dCtx.fillRect(0, 0, 900, 200);
+    }
+    document.getElementById('clearBtn').addEventListener('click', clearSystem);
+
+    function randomGaussian() {
+        let u = 0, v = 0;
+        while(u === 0) u = Math.random();
+        while(v === 0) v = Math.random();
+        return Math.sqrt( -2.0 * Math.log( u ) ) * Math.cos( 2.0 * Math.PI * v );
+    }
+
+    class HelixParticle {
+        constructor() {
+            this.x = 0;
+            this.baseY = CENTER_Y + (randomGaussian() * 90);
+            this.phase = Math.random() * Math.PI * 2;
+            this.amplitude = 10; 
+            this.vx = 4.5; 
+            this.trail = [];
+            this.active = true;
+            this.targetY = null;
+        }
+
+        update() {
+            if (!this.active) {
+                if (this.trail.length > 0) this.trail.shift(); 
+                return;
+            }
+            
+            this.trail.push({x: this.x, y: this.y});
+            if(this.trail.length > 35) this.trail.shift();
+
+            let osc = Math.sin(this.phase) * this.amplitude;
+            this.phase += 0.25; 
+            let currentY = this.baseY + osc;
+
+            if (activeTest !== 'A' && this.x > WIRE_X - 5 && this.x < WIRE_X + 5) {
+                if (Math.abs(this.baseY - CENTER_Y) < 4) {
+                    this.active = false;
+                    return;
+                }
+            }
+
+            if (activeTest === 'C') {
+                if (this.x > 150 && this.x <= WIRE_X) {
+                    let force = (CENTER_Y - this.baseY) * 0.008;
+                    this.baseY += force;
+                }
+                
+                if (this.x > WIRE_X) {
+                    if (this.targetY === null) {
+                        let invertedY = CENTER_Y - (this.baseY - CENTER_Y);
+                        let closest = ATRACTORS[0];
+                        let minDiff = 9999;
+                        for(let a of ATRACTORS) {
+                            let diff = Math.abs(invertedY - a);
+                            if(diff < minDiff) { minDiff = diff; closest = a; }
+                        }
+                        this.targetY = closest + (randomGaussian() * 6);
+                    }
+
+                    let errorY = this.targetY - this.baseY;
+                    this.baseY += errorY * 0.015;
+                    this.amplitude *= 0.96; 
+                }
+            } 
+            else if (activeTest === 'B' && this.x > WIRE_X) {
+                if (Math.abs(this.baseY - CENTER_Y) < 25) {
+                    this.baseY += (Math.random() - 0.5) * 2;
+                }
+            }
+
+            this.y = this.baseY + (Math.sin(this.phase) * this.amplitude);
+            this.x += this.vx;
+
+            if (this.x >= 900) {
+                this.active = false;
+                this.registerHit();
+            }
+        }
+
+        registerHit() {
+            let hitX = Math.floor(this.y * (900/400));
+            let hitY = Math.floor(Math.random() * 200); 
+            
+            if (hitX >= 0 && hitX < 900) {
+                totalHits++;
+                
+                if(totalHits % 11 === 0 || totalHits === targetLimit) {
+                    document.getElementById('valHits').innerText = totalHits.toLocaleString();
+                }
+                
+                dCtx.fillStyle = 'rgba(0, 255, 204, 0.06)';
+                dCtx.fillRect(hitX, hitY, 1.5, 1.5);
+
+                // Presný stop bez prestrelenia (UI aktualizácia)
+                if (targetLimit !== Infinity && totalHits >= targetLimit) {
+                    isFiring = false;
+                    document.getElementById('fireBtn').innerText = dict[currentLang].fireOff;
+                    document.getElementById('fireBtn').style.background = "#111";
+                    document.getElementById('fireBtn').style.color = "#00ffcc";
+                }
+            }
+        }
+
+        draw(ctx) {
+            if (this.trail.length < 2) return;
+            ctx.beginPath();
+            for (let i = 1; i < this.trail.length; i++) {
+                let op = i / this.trail.length;
+                ctx.strokeStyle = `rgba(0, 255, 204, ${op * 0.15})`;
+                ctx.lineWidth = 1;
+                ctx.moveTo(this.trail[i-1].x, this.trail[i-1].y);
+                ctx.lineTo(this.trail[i].x, this.trail[i].y);
+            }
+            ctx.stroke();
+        }
+    }
+
+    function animate() {
+        tCtx.fillStyle = 'rgba(2, 2, 2, 0.25)';
+        tCtx.fillRect(0, 0, 900, 400);
+
+        if (activeTest !== 'A') {
+            tCtx.fillStyle = '#ffaa00';
+            tCtx.fillRect(WIRE_X - 1, 0, 2, 400);
+            if (activeTest === 'C') {
+                tCtx.shadowBlur = 20;
+                tCtx.shadowColor = "rgba(255, 170, 0, 0.5)";
+                tCtx.fillRect(WIRE_X - 1, 0, 2, 400);
+                tCtx.shadowBlur = 0;
+            }
+        }
+
+        // KAUZÁLNA BILANCIA: Generuj len toľko častíc, koľko naozaj treba do limitu
+        if (isFiring) {
+            let activeCount = particles.filter(p => p.active).length;
+            let needed = targetLimit === Infinity ? Infinity : (targetLimit - (totalHits + activeCount));
+            
+            if (needed > 0 || targetLimit === Infinity) {
+                // Dynamická rýchlosť: pri nekonečne strieľame rýchlo, inak si prispôsobíme dávku
+                let batch = targetLimit === Infinity ? (totalHits < 500 ? 5 : 20) : (targetLimit > 3000 ? 100 : 20);
+                
+                // Nechceme prestreliť
+                if (targetLimit !== Infinity && batch > needed) {
+                    batch = needed;
+                }
+                
+                for(let i=0; i<batch; i++) {
+                    particles.push(new HelixParticle());
+                }
+            }
+        }
+
+        particles = particles.filter(p => p.active || p.trail.length > 0);
+        particles.forEach(p => {
+            p.update();
+            p.draw(tCtx);
+        });
+
+        requestAnimationFrame(animate);
+    }
+
+    updateLang('sk');
+    animate();
+</script>
+</body>
+</html>

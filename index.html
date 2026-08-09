@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OSVA Experiments — Interactive Models</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a0f;--bg2:#12121a;--neon:#00e5ff;--neon2:#7c4dff;--neon3:#00e676;--txt:#c8c8d4;--txt2:#8888a0;--white:#e8e8f0}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif;line-height:1.65;min-height:100vh}
+.wrap{max-width:900px;margin:0 auto;padding:60px 24px}
+h1{font-size:2.5rem;font-weight:200;color:var(--white);margin-bottom:.2em;letter-spacing:.1em}
+h1 span{color:var(--neon);font-weight:400}
+.sub{color:var(--txt2);margin-bottom:40px;font-size:1.05rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.card{background:var(--bg2);border:1px solid rgba(255,255,255,.05);border-radius:12px;padding:24px;transition:.25s;text-decoration:none;display:block}
+.card:hover{border-color:var(--neon);box-shadow:0 0 30px rgba(0,229,255,.08);transform:translateY(-2px)}
+.card h3{color:var(--white);font-size:1rem;margin-bottom:6px;font-weight:500}
+.card p{color:var(--txt2);font-size:.85rem;line-height:1.5}
+.card .tag{display:inline-block;font-size:.7rem;padding:3px 8px;border-radius:10px;margin-top:10px;border:1px solid}
+.tag.physics{color:var(--neon);border-color:rgba(0,229,255,.3)}
+.tag.quantum{color:var(--neon2);border-color:rgba(124,77,255,.3)}
+.tag.geometry{color:var(--neon3);border-color:rgba(0,230,118,.3)}
+.tag.compare{color:#ff6d00;border-color:rgba(255,109,0,.3)}
+.sep{height:1px;background:linear-gradient(90deg,transparent,rgba(0,229,255,.15),transparent);margin:40px 0}
+.note{color:var(--txt2);font-size:.82rem;margin-top:40px;border-top:1px solid rgba(255,255,255,.05);padding-top:20px}
+.note a{color:var(--neon)}
+footer{text-align:center;color:var(--txt2);font-size:.8rem;margin-top:40px}
+footer .sig{color:var(--neon);font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1><span>OSVA</span> Experiments</h1>
+<p class="sub">Interactive models you can run in your browser. No installation. Click and see.</p>
+
+<div class="grid">
+
+<a class="card" href="solar-system.html">
+  <h3>Living Solar System v5</h3>
+  <p>Full helix model — 8 planets + Moon. Three views: 3D helix, top (ecliptic), side. 99.6% match with NASA JPL Horizons data.</p>
+  <span class="tag physics">Physics</span>
+</a>
+
+<a class="card" href="solar-system-100years.html">
+  <h3>100-Year Simulation</h3>
+  <p>Century-scale validation. Deterministic, reversible, no error accumulation. Validated against 100-year NASA ephemeris datasets.</p>
+  <span class="tag physics">Physics</span>
+</a>
+
+<a class="card" href="3body-simulator.html">
+  <h3>3-Body Simulator</h3>
+  <p>Interactive N-body with OSVA stabilization. Watch chaos become geometry when you add the S vector.</p>
+  <span class="tag physics">Physics</span>
+</a>
+
+<a class="card" href="sun-earth-moon.html">
+  <h3>Sun — Earth — Moon</h3>
+  <p>Three-body animation showing helix trajectories of the inner system.</p>
+  <span class="tag physics">Physics</span>
+</a>
+
+<a class="card" href="real-ratios-drift.html">
+  <h3>Real Ratios + Live Drift</h3>
+  <p>Solar system with real size ratios and live drift visualization.</p>
+  <span class="tag physics">Physics</span>
+</a>
+
+<a class="card" href="3body-comparison.html">
+  <h3>3-Body: Hierarchical vs Equal Mass</h3>
+  <p>Side-by-side comparison showing how mass hierarchy affects stability.</p>
+  <span class="tag compare">Comparison</span>
+</a>
+
+<a class="card" href="mars-prepona.html">
+  <h3>Mars Prepona — 56.6 Days</h3>
+  <p>Earth → Mars in 56.6 days (vs 259 Hohmann). 78% savings. The diagonal through 3D helix space that Newton missed.</p>
+  <span class="tag physics">Physics</span>
+</a>
+
+<a class="card" href="stern-gerlach.html">
+  <h3>Stern-Gerlach Deconstruction</h3>
+  <p>Geometric chaos-to-order channeling. Interactive visualization of the OSVA directional filter.</p>
+  <span class="tag quantum">Quantum</span>
+</a>
+
+<a class="card" href="cista-kinematika.html">
+  <h3>Pure Kinematics (Micro)</h3>
+  <p>Clean kinematic model — particle dynamics without interpretive overlay.</p>
+  <span class="tag quantum">Quantum</span>
+</a>
+
+<a class="card" href="hitachi-1989.html">
+  <h3>Hitachi 1989 — Electron Buildup</h3>
+  <p>Replication of Tonomura's single-electron experiment. Smooth crossover from 100 through 3,000 to 70,000 hits.</p>
+  <span class="tag quantum">Quantum</span>
+</a>
+
+<a class="card" href="mit-emergentna-viditelnost.html">
+  <h3>MIT Emergent Visibility v7</h3>
+  <p>Newton Q-force variant. Emergent pattern formation from single-particle dynamics.</p>
+  <span class="tag quantum">Quantum</span>
+</a>
+
+<a class="card" href="helix-vs-tien.html">
+  <h3>Helix vs Shadow</h3>
+  <p>Why 2D projection of 3D helix looks like chaos — and why adding S eliminates it. The core geometric proof.</p>
+  <span class="tag geometry">Geometry</span>
+</a>
+
+<a class="card" href="chybajuca-dimenzia.html">
+  <h3>The Missing Dimension</h3>
+  <p>3D vs 2D — what happens when you drop a dimension. Interactive demonstration of the fundamental observation error.</p>
+  <span class="tag geometry">Geometry</span>
+</a>
+
+<a class="card" href="helix-doublehelix.html">
+  <h3>Double Helix Knot Visualizer</h3>
+  <p>Helix geometry as the invariant of the universe. Interactive 3D visualization.</p>
+  <span class="tag geometry">Geometry</span>
+</a>
+
+</div>
+
+<div class="note">
+  <p>Every model on this page is self-contained HTML + JavaScript. No external dependencies. No server required. All source code is visible — right-click → View Source.</p>
+  <p style="margin-top:8px">Physics models validated against NASA JPL Horizons ephemeris data. Verification methods documented in source comments.</p>
+  <p style="margin-top:12px">Part of the <a href="https://github.com/PeterFridel/osva-research">OSVA Research</a> project.</p>
+</div>
+
+<footer>
+  <div class="sig">OSVA — Operational System for Conscious AI</div>
+  <p>Peter Fridel | Slovakia | 2024–2026</p>
+</footer>
+
+</div>
+</body>
+</html>

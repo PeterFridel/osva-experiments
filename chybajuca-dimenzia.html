@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Helix vs Tieň — 3D pohyb, 2D meranie</title>
+<script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  * { -webkit-font-smoothing: antialiased; }
+  body { font-family: 'Outfit', system-ui, sans-serif; overscroll-behavior: none; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  canvas { touch-action: none; }
+  .glass { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  @keyframes anxietyPulse { 0%,100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.18); filter: brightness(1.7); } }
+  .pulse-anxiety { animation: anxietyPulse 0.55s cubic-bezier(.4,0,.6,1) infinite; color:#ff1a1a !important; text-shadow:0 0 14px rgba(255,0,0,0.95), 0 0 30px rgba(255,50,50,0.8) !important; }
+  @keyframes shake { 0%,100%{transform:translate3d(0,0,0)} 20%{transform:translate3d(-1px,1px,0)} 40%{transform:translate3d(1px,-1px,0)} 60%{transform:translate3d(-1px,0,0)} 80%{transform:translate3d(1px,1px,0)} }
+  .shake { animation: shake 0.28s linear infinite; }
+</style>
+</head>
+<body class="bg-[#020617] text-white select-none overflow-x-hidden">
+<div class="relative w-full min-h-screen flex flex-col">
+  <div class="pointer-events-none fixed inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.85)_100%)]"></div>
+  
+  <header class="absolute top-0 left-0 right-0 z-20 p-4 md:p-6 pointer-events-none">
+    <div class="max-w-[1800px] mx-auto flex justify-between items-start">
+      <div>
+        <h1 class="text-[26px] md:text-[38px] font-light tracking-[0.02em] leading-none">
+          Helix <span class="text-cyan-400/90 font-normal">vs</span> Tieň
+        </h1>
+        <p class="mt-1.5 text-[12px] md:text-[14px] tracking-widest uppercase text-white/50">3D pohyb, 2D meranie</p>
+      </div>
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <div id="ahaBadge" class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/10 text-[11px] uppercase tracking-[0.2em] text-white/40 transition-all duration-500 opacity-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+          zhoda projekcie
+        </div>
+        <button id="btnFullscreen" class="p-2.5 rounded-xl bg-black/60 glass border border-white/15 hover:bg-white/10 hover:border-cyan-400/40 transition group" title="Celá obrazovka">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-white/70 group-hover:text-cyan-300 transition"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="w-full mt-[76px] md:mt-[88px] grid grid-cols-1 2xl:grid-cols-12">
+    <!-- 3D -->
+    <div class="2xl:col-span-7 col-span-1 relative h-[300px] sm:h-[340px] md:h-[360px] 2xl:h-[calc(100vh-440px)] 2xl:min-h-[380px]">
+      <div id="view3d" class="absolute inset-0"></div>
+      <div class="absolute top-3 left-3 md:top-4 md:left-4 flex items-center gap-2 z-10 pointer-events-none">
+        <span class="px-2.5 py-1 rounded-md bg-black/60 glass border border-cyan-400/25 text-[10px] uppercase tracking-[0.18em] text-cyan-300/90">3D SKUTOČNOSŤ</span>
+        <span class="text-[11px] text-white/40 hidden md:block">potiahni • scroll zoom</span>
+      </div>
+      <div class="absolute bottom-3 right-3 md:bottom-4 md:right-4 z-10 pointer-events-none">
+        <div class="flex items-center gap-3 px-3 py-2 rounded-lg bg-black/70 glass border border-white/10">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_white]"></span>
+            <span class="text-[10px] uppercase tracking-wider text-white/60">častica</span>
+          </div>
+          <div class="w-px h-4 bg-white/10"></div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-[#ff3bde] shadow-[0_0_8px_#ff3bde]"></span>
+            <span class="text-[10px] uppercase tracking-wider text-white/60">tieň</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2D -->
+    <div class="2xl:col-span-5 col-span-1 relative h-[240px] sm:h-[280px] md:h-[300px] 2xl:h-[calc(100vh-440px)] 2xl:min-h-[380px] border-t 2xl:border-t-0 2xl:border-l border-white/[0.08] bg-[#060b18]/90">
+      <canvas id="sineCanvas" class="absolute inset-0 w-full h-full"></canvas>
+      <div class="absolute inset-0 pointer-events-none" style="background: radial-gradient(600px 300px at 70% 50%, rgba(255,59,222,0.09), transparent 60%)"></div>
+      <div class="absolute top-3 left-3 md:top-4 md:left-4 z-10 pointer-events-none">
+        <span class="px-2.5 py-1 rounded-md bg-black/60 glass border border-[#ff3bde]/25 text-[10px] uppercase tracking-[0.18em] text-[#ff8ae8]/90">2D PROJEKCIA</span>
+      </div>
+      <div class="absolute bottom-0 inset-x-0 p-3 md:p-4 z-10 pointer-events-none">
+        <p class="text-[11px] md:text-[12px] leading-relaxed text-white/55 max-w-[520px]">
+          Stará fyzika merala <span class="text-[#ff8ae8]">len tieň</span> (sínus). Skutočný pohyb je skrutkovica v 3D. Medzera je <span class="text-white/80">Δt</span> — chyba merania.
+        </p>
+      </div>
+    </div>
+
+    <!-- ERROR CASCADE -->
+    <div id="errorPanel" class="col-span-1 2xl:col-span-12 relative border-t border-white/10 bg-[#030712]/95 backdrop-blur-xl transition-all duration-500 min-h-[280px] md:min-h-[320px]">
+      <div class="absolute inset-0 pointer-events-none opacity-70" style="background: radial-gradient(800px 200px at 15% 0%, rgba(239,68,68,0.12), transparent 60%), radial-gradient(600px 180px at 85% 0%, rgba(0,234,255,0.07), transparent 60%)"></div>
+      
+      <!-- DRAMATIC WARNING OVERLAY -->
+      <div id="breakWarning" class="pointer-events-none absolute inset-0 z-30 flex items-center justify-center opacity-0 transition-all duration-700 scale-95">
+        <div class="text-center px-4 py-6">
+          <div class="text-[16px] sm:text-[20px] md:text-[26px] lg:text-[32px] font-semibold tracking-[0.14em] text-red-400 uppercase leading-tight" style="text-shadow:0 0 24px rgba(239,68,68,0.95), 0 0 50px rgba(255,0,0,0.7), 0 0 80px rgba(200,0,0,0.5);">
+            JEDNA CHÝBAJÚCA DIMENZIA → NEKONEČNO KOREKCIÍ
+          </div>
+          <div class="mt-3 text-[10px] md:text-[11px] uppercase tracking-[0.35em] text-red-300/90 font-medium">SYSTÉM SA ROZPADÁ • ΔE KRITICKÉ</div>
+        </div>
+      </div>
+
+      <div class="relative max-w-[1800px] mx-auto px-4 md:px-8 py-5 md:py-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 class="text-[13px] md:text-[15px] uppercase tracking-[0.22em] text-white/70 flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.9)]"></span>
+            Dôsledok chyby
+          </h2>
+          <div class="flex items-center gap-3">
+            <span class="hidden lg:inline text-[11px] uppercase tracking-[0.15em] text-white/40">Jedna chýbajúca dimenzia → nekonečno korekcií</span>
+            <button id="btnCascade" class="group relative px-3.5 h-8 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-400/30 transition flex items-center gap-1.5">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-red-300"><path d="M3 12h6l3-8 3 16 3-8h3"/></svg>
+              <span class="text-[11px] tracking-wide text-red-200">Ukáž kaskádu</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-6 items-start">
+          <div class="lg:col-span-4 space-y-4">
+            <div>
+              <div class="flex justify-between items-baseline mb-1.5">
+                <span class="text-[11px] uppercase tracking-[0.14em] text-cyan-300/80">E₃D — úplná helix</span>
+                <span id="e3dVal" class="mono text-[19px] md:text-[20px] text-cyan-200">100.0</span>
+              </div>
+              <div class="h-[9px] rounded-full bg-white/[0.06] overflow-hidden border border-white/10">
+                <div id="bar3d" class="h-full w-full bg-gradient-to-r from-cyan-600 to-cyan-300 shadow-[0_0_18px_rgba(0,234,255,0.6)]"></div>
+              </div>
+              <p class="mt-1 text-[10px] text-white/40">v² = vx² + vy² + vz² <span class="text-cyan-300/70">(konštantná)</span></p>
+            </div>
+            <div>
+              <div class="flex justify-between items-baseline mb-1.5">
+                <span class="text-[11px] uppercase tracking-[0.14em] text-[#ff8ae8]/80">E₂D — tieň (sínus)</span>
+                <span id="e2dVal" class="mono text-[19px] md:text-[20px] text-[#ffb3f0]">78.4</span>
+              </div>
+              <div class="h-[9px] rounded-full bg-white/[0.06] overflow-hidden border border-white/10">
+                <div id="bar2d" class="h-full w-[78%] bg-gradient-to-r from-[#ff3bde] to-[#ff8ae8] shadow-[0_0 16px_rgba(255,59,222,0.5)] transition-all duration-150"></div>
+              </div>
+              <p class="mt-1 text-[10px] text-white/40">v² ≈ vx² + vy² <span class="text-[#ff8ae8]/70">(pulzuje)</span></p>
+            </div>
+            <div>
+              <div class="flex justify-between items-baseline mb-1.5">
+                <span class="text-[11px] uppercase tracking-[0.14em] text-red-400">ΔE — chýbajúca energia</span>
+                <span id="deVal" class="mono text-[22px] md:text-[24px] text-red-300 font-medium">21.6</span>
+              </div>
+              <div class="h-[12px] rounded-full bg-red-950/60 overflow-hidden border border-red-900/70 relative">
+                <div id="barDe" class="absolute inset-y-0 left-0 w-[22%] bg-gradient-to-r from-red-600 to-red-400 shadow-[0_0_22px_rgba(239,68,68,0.75)] transition-all duration-150"></div>
+                <div class="absolute inset-0 mix-blend-overlay opacity-30" style="background: repeating-linear-gradient(90deg, transparent, transparent 7px, rgba(0,0,0,0.6) 7px, rgba(0,0,0,0.6) 14px);"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5">
+            <div class="relative h-[190px] md:h-[210px] lg:h-[230px] rounded-xl bg-black/60 border border-white/12 overflow-hidden">
+              <canvas id="errorCanvas" class="absolute inset-0 w-full h-full"></canvas>
+              <div class="absolute top-2.5 left-3 text-[10px] uppercase tracking-wider text-white/45">akumulácia chyby v čase</div>
+              <div id="cascadeHint" class="absolute bottom-2 right-3 text-[11px] mono text-red-300/90 transition-all">korekcie ×1</div>
+              <div class="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-red-500/60 to-transparent"></div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-3">
+            <p class="text-[13px] md:text-[14px] leading-snug text-white/75">Meriaš <span class="text-[#ff8ae8] font-medium">tieň</span>, nie <span class="text-cyan-300 font-medium">skrutku</span>. Chýba ti <span class="text-white">vz</span>, tak musíš dorábať realitu.</p>
+            <ul id="patchList" class="mt-3.5 space-y-2">
+              <li data-patch="0" class="group flex items-center gap-2.5 text-[12px] md:text-[13px] text-white/60 transition">
+                <span class="w-1.5 h-1.5 rounded-full bg-white/20 group-[.active]:bg-red-500 group-[.active]:shadow-[0_0_8px_rgba(239,68,68,0.8)] transition"></span>
+                <span>kvantovanie</span><span class="text-[10px] text-white/35">— schodíky miesto špirály</span>
+              </li>
+              <li data-patch="1" class="group flex items-center gap-2.5 text-[12px] md:text-[13px] text-white/60 transition">
+                <span class="w-1.5 h-1.5 rounded-full bg-white/20 group-[.active]:bg-red-500 group-[.active]:shadow-[0_0_8px_rgba(239,68,68,0.8)]"></span>
+                <span>pravdepodobnosť</span><span class="text-[10px] text-white/35">— zakryje Δt</span>
+              </li>
+              <li data-patch="2" class="group flex items-center gap-2.5 text-[12px] md:text-[13px] text-white/60 transition">
+                <span class="w-1.5 h-1.5 rounded-full bg-white/20 group-[.active]:bg-red-500 group-[.active]:shadow-[0_0_8px_rgba(239,68,68,0.8)]"></span>
+                <span>vlna-častica</span><span class="text-[10px] text-white/35">— dualita tieňa</span>
+              </li>
+              <li data-patch="3" class="group flex items-center gap-2.5 text-[12px] md:text-[13px] text-white/45 transition opacity-70">
+                <span class="w-1.5 h-1.5 rounded-full bg-white/15"></span>
+                <span>renormalizácia, temná energia…</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="sticky bottom-0 z-30 pt-3 pb-4 md:pb-5 bg-gradient-to-t from-[#020617] via-[#020617]/96 to-transparent">
+    <div class="flex justify-center px-3">
+      <div class="flex items-center gap-1 p-1.5 rounded-2xl bg-black/80 glass border border-white/12 shadow-[0_8px_40px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+        <button id="btnRotate" class="group relative px-3 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center gap-1.5">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-white/70 group-hover:text-white"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v5h-5"/></svg>
+          <span class="text-[12px] tracking-wide text-white/70 group-hover:text-white hidden sm:inline">Otáčať</span>
+        </button>
+        <button id="btnZoomIn" class="group px-2.5 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center" title="Priblížiť">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-white/70 group-hover:text-white"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button id="btnZoomOut" class="group px-2.5 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center" title="Oddialiť">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-white/70 group-hover:text-white"><path d="M5 12h14"/></svg>
+        </button>
+        <button id="btnPause" class="group px-3 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center gap-1.5">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-white/70 group-hover:text-white"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          <span class="text-[12px] tracking-wide text-white/70 group-hover:text-white hidden sm:inline">Pauza</span>
+        </button>
+        <button id="btnSide" class="group px-3 h-9 rounded-xl bg-cyan-500/12 hover:bg-cyan-500/22 border border-cyan-400/30 transition flex items-center gap-1.5">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-cyan-300"><path d="M3 12h18"/><circle cx="12" cy="12" r="8"/></svg>
+          <span class="text-[12px] tracking-wide text-cyan-200 hidden sm:inline">Aha moment</span>
+        </button>
+        <div class="w-px h-6 bg-white/10 mx-1 hidden sm:block"></div>
+        <div class="hidden sm:flex items-center gap-2 pl-1 pr-2">
+          <span class="text-[11px] uppercase tracking-wider text-white/45">pamäť τ</span>
+          <input id="tau" type="range" min="20" max="200" value="110" class="w-20 md:w-24 accent-cyan-400">
+        </div>
+        <button id="btnReset" class="px-2.5 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-white/60"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+const view3d = document.getElementById('view3d');
+const canvas2d = document.getElementById('sineCanvas');
+const ctx2d = canvas2d.getContext('2d');
+const errCanvas = document.getElementById('errorCanvas');
+const ectx = errCanvas.getContext('2d');
+
+let scene, camera, renderer, controls, composer, bloom;
+let helix, helixGlow, particle, shadowParticle, trailLine, shadowTrail, dtLine, dtLabel;
+let curve, points3d = [];
+const R = 1.35;
+const L = 16;
+const turns = 3.6;
+let time = 0;
+let paused = false;
+let autoRotate = true;
+let maxTrail = 110;
+let trailPos = [], shadowTrailPos = [];
+
+const helixK = turns * Math.PI * 2;
+const denom = L*L + R*R*helixK;
+
+const e2dValEl = document.getElementById('e2dVal');
+const deValEl = document.getElementById('deVal');
+const bar2dEl = document.getElementById('bar2d');
+const barDeEl = document.getElementById('barDe');
+const errorPanel = document.getElementById('errorPanel');
+const cascadeHint = document.getElementById('cascadeHint');
+const patchList = document.querySelectorAll('#patchList li');
+const breakWarning = document.getElementById('breakWarning');
+
+let errHist = [];
+let cascadeActive = false;
+let cascadeTime = 0;
+
+init3D();
+init2D();
+animate();
+window.addEventListener('resize', onResize);
+
+function init3D() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x020617);
+  scene.fog = new THREE.FogExp2(0x020617, 0.032);
+
+  const w = view3d.clientWidth, h = view3d.clientHeight;
+  camera = new THREE.PerspectiveCamera(42, w/h, 0.1, 100);
+  camera.position.set(6.8, 2.6, 6.2);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
+  renderer.setSize(w, h);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  view3d.appendChild(renderer.domElement);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.rotateSpeed = 0.7;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.5;
+  controls.minDistance = 3.5;
+  controls.maxDistance = 16;
+  controls.target.set(0,0,0);
+
+  scene.add(new THREE.AmbientLight(0x1a2440, 0.85));
+  const key = new THREE.PointLight(0x00e5ff, 2.2, 30); key.position.set(5,4,6); scene.add(key);
+  const rim = new THREE.PointLight(0xff3bde, 1.2, 30); rim.position.set(-6,-2,-4); scene.add(rim);
+
+  const starGeom = new THREE.BufferGeometry();
+  const starCount = 600;
+  const starPos = new Float32Array(starCount*3);
+  for(let i=0;i<starCount;i++){
+    const r = 22 + Math.random()*18;
+    const th = Math.random()*Math.PI*2, ph = Math.random()*Math.PI;
+    starPos[i*3] = r*Math.sin(ph)*Math.cos(th);
+    starPos[i*3+1] = r*Math.cos(ph)*0.6;
+    starPos[i*3+2] = r*Math.sin(ph)*Math.sin(th);
+  }
+  starGeom.setAttribute('position', new THREE.BufferAttribute(starPos,3));
+  scene.add(new THREE.Points(starGeom, new THREE.PointsMaterial({color:0x7aa2ff, size:0.02, transparent:true, opacity:0.5})));
+
+  points3d = [];
+  const segs = 500;
+  for(let i=0;i<=segs;i++){
+    const u = i/segs;
+    const t = u * turns * Math.PI*2;
+    const x = (u-0.5)*L;
+    const y = R * Math.cos(t);
+    const z = R * Math.sin(t);
+    points3d.push(new THREE.Vector3(x,y,z));
+  }
+  curve = new THREE.CatmullRomCurve3(points3d);
+
+  helix = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 600, 0.025, 12, false),
+    new THREE.MeshStandardMaterial({ color: 0x0aa7c2, emissive: 0x00e5ff, emissiveIntensity: 1.6, metalness: 0.2, roughness: 0.25 })
+  );
+  scene.add(helix);
+  helixGlow = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 400, 0.09, 12, false),
+    new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent:true, opacity:0.06, depthWrite:false })
+  );
+  scene.add(helixGlow);
+
+  const plane = new THREE.Mesh(
+    new THREE.PlaneGeometry(L+3, 7, 1, 1),
+    new THREE.MeshBasicMaterial({ color: 0x0b1329, transparent:true, opacity:0.88, side:THREE.DoubleSide })
+  );
+  plane.position.z = -2.4;
+  scene.add(plane);
+  const grid = new THREE.GridHelper(L+2, 24, 0x1f3a5f, 0x11223a);
+  grid.rotation.x = Math.PI/2;
+  grid.position.z = -2.399;
+  scene.add(grid);
+
+  particle = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 28, 28),
+    new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xffffff, emissiveIntensity:0.9, roughness:0.2 })
+  );
+  scene.add(particle);
+  particle.add(new THREE.Sprite(new THREE.SpriteMaterial({ color:0xffffff, transparent:true, opacity:0.15 }))).scale.set(0.7,0.7,1);
+
+  shadowParticle = new THREE.Mesh(
+    new THREE.SphereGeometry(0.095, 24, 24),
+    new THREE.MeshBasicMaterial({ color:0xff3bde })
+  );
+  shadowParticle.position.z = -2.38;
+  scene.add(shadowParticle);
+  const shadowHalo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 24, 24),
+    new THREE.MeshBasicMaterial({ color:0xff3bde, transparent:true, opacity:0.12 })
+  );
+  shadowHalo.position.z = -2.379;
+  scene.add(shadowHalo);
+
+  const trailGeom = new THREE.BufferGeometry();
+  trailGeom.setAttribute('position', new THREE.Float32BufferAttribute(new Array(maxTrail*3).fill(0),3));
+  trailGeom.setAttribute('color', new THREE.Float32BufferAttribute(new Array(maxTrail*3).fill(0),3));
+  trailLine = new THREE.Line(trailGeom, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, opacity:0.95 }));
+  scene.add(trailLine);
+
+  const sGeom = new THREE.BufferGeometry();
+  sGeom.setAttribute('position', new THREE.Float32BufferAttribute(new Array(maxTrail*3).fill(0),3));
+  shadowTrail = new THREE.Line(sGeom, new THREE.LineBasicMaterial({ color:0xff3bde, transparent:true, opacity:0.85 }));
+  scene.add(shadowTrail);
+
+  dtLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+    new THREE.LineDashedMaterial({ color:0xffffff, transparent:true, opacity:0.75, dashSize:0.12, gapSize:0.08 })
+  );
+  dtLine.computeLineDistances();
+  scene.add(dtLine);
+
+  const labelCanvas = document.createElement('canvas'); labelCanvas.width=256; labelCanvas.height=128;
+  const lctx = labelCanvas.getContext('2d');
+  lctx.font = '600 64px JetBrains Mono'; lctx.fillStyle = 'rgba(255,255,255,0.9)'; lctx.textAlign='center'; lctx.textBaseline='middle';
+  lctx.shadowColor='rgba(255,255,255,0.6)'; lctx.shadowBlur=12; lctx.fillText('Δt',128,64);
+  dtLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(labelCanvas), transparent:true, opacity:0.85 }));
+  dtLabel.scale.set(0.6,0.3,1);
+  scene.add(dtLabel);
+
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloom = new UnrealBloomPass(new THREE.Vector2(w,h), 1.15, 0.6, 0.2);
+  composer.addPass(bloom);
+
+  onResize();
+}
+
+function init2D(){
+  const resize2d = ()=>{
+    const r = canvas2d.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio,2);
+    canvas2d.width = Math.floor(r.width*dpr);
+    canvas2d.height = Math.floor(r.height*dpr);
+  };
+  new ResizeObserver(resize2d).observe(canvas2d); resize2d();
+  
+  const resizeErr = ()=>{
+    const r = errCanvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio,2);
+    errCanvas.width = Math.floor(r.width*dpr);
+    errCanvas.height = Math.floor(r.height*dpr);
+  };
+  new ResizeObserver(resizeErr).observe(errCanvas); resizeErr();
+}
+
+function onResize(){
+  const w = view3d.clientWidth, h = view3d.clientHeight;
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+  renderer.setSize(w,h); composer.setSize(w,h);
+}
+
+function zoom(factor){
+  const dir = camera.position.clone().sub(controls.target);
+  dir.multiplyScalar(factor);
+  const dist = dir.length();
+  if(dist < 3.5 || dist > 16) return;
+  camera.position.copy(controls.target).add(dir);
+}
+
+function updateTrails(pos, shadowPos){
+  trailPos.unshift(pos.clone()); shadowTrailPos.unshift(shadowPos.clone());
+  if(trailPos.length > maxTrail) trailPos.pop();
+  if(shadowTrailPos.length > maxTrail) shadowTrailPos.pop();
+  const pArr = trailLine.geometry.attributes.position.array;
+  const cArr = trailLine.geometry.attributes.color.array;
+  for(let i=0;i<maxTrail;i++){
+    const p = trailPos[i] || pos;
+    pArr[i*3]=p.x; pArr[i*3+1]=p.y; pArr[i*3+2]=p.z;
+    const fade = 1 - i/maxTrail;
+    cArr[i*3] = 0.6 + 0.4*fade; cArr[i*3+1] = 0.9 + 0.1*fade; cArr[i*3+2] = 1.0;
+  }
+  trailLine.geometry.attributes.position.needsUpdate = true;
+  trailLine.geometry.attributes.color.needsUpdate = true;
+  trailLine.geometry.setDrawRange(0, Math.min(trailPos.length, maxTrail));
+  const sp = shadowTrail.geometry.attributes.position.array;
+  for(let i=0;i<maxTrail;i++){
+    const p = shadowTrailPos[i] || shadowPos;
+    sp[i*3]=p.x; sp[i*3+1]=p.y; sp[i*3+2]= -2.379;
+  }
+  shadowTrail.geometry.attributes.position.needsUpdate = true;
+  shadowTrail.geometry.setDrawRange(0, Math.min(shadowTrailPos.length, maxTrail));
+}
+
+function draw2D(progress){
+  const W = canvas2d.width, H = canvas2d.height;
+  ctx2d.clearRect(0,0,W,H);
+  const pad = Math.min(W,H)*0.08, plotW = W - pad*2, plotH = H*0.55, cx = pad, cy = H*0.52;
+  ctx2d.save(); ctx2d.translate(cx, cy);
+  ctx2d.strokeStyle='rgba(255,255,255,0.06)'; ctx2d.lineWidth=1;
+  for(let i=0;i<=12;i++){ const x=i/12*plotW; ctx2d.beginPath(); ctx2d.moveTo(x,-plotH/2); ctx2d.lineTo(x,plotH/2); ctx2d.stroke(); }
+  for(let i=0;i<=6;i++){ const y=(i/6-0.5)*plotH; ctx2d.beginPath(); ctx2d.moveTo(0,y); ctx2d.lineTo(plotW,y); ctx2d.stroke(); }
+  ctx2d.strokeStyle='rgba(255,255,255,0.15)'; ctx2d.lineWidth=2; ctx2d.beginPath(); ctx2d.moveTo(0,0); ctx2d.lineTo(plotW,0); ctx2d.stroke();
+  ctx2d.beginPath();
+  for(let i=0;i<=400;i++){ const u=i/400, t=u*turns*Math.PI*2, x=u*plotW, y=-Math.cos(t)*(R/1.35)*(plotH*0.42); i?ctx2d.lineTo(x,y):ctx2d.moveTo(x,y); }
+  ctx2d.strokeStyle='rgba(255,59,222,0.14)'; ctx2d.lineWidth=2; ctx2d.stroke();
+  ctx2d.beginPath(); const steps=Math.floor(progress*400);
+  for(let i=0;i<=steps;i++){ const u=i/400, t=u*turns*Math.PI*2, x=u*plotW, y=-Math.cos(t)*(R/1.35)*(plotH*0.42); i?ctx2d.lineTo(x,y):ctx2d.moveTo(x,y); }
+  ctx2d.shadowColor='#ff3bde'; ctx2d.shadowBlur=18; ctx2d.strokeStyle='#ff3bde'; ctx2d.lineWidth=3; ctx2d.stroke(); ctx2d.shadowBlur=0;
+  const px=progress*plotW, py=-Math.cos(progress*turns*Math.PI*2)*(R/1.35)*(plotH*0.42);
+  ctx2d.beginPath(); ctx2d.arc(px,py,6,0,Math.PI*2); ctx2d.fillStyle='#fff'; ctx2d.fill();
+  ctx2d.beginPath(); ctx2d.arc(px,py,12,0,Math.PI*2); ctx2d.strokeStyle='rgba(255,59,222,0.5)'; ctx2d.lineWidth=2; ctx2d.stroke();
+  ctx2d.restore();
+}
+
+function drawError(delta, isSide){
+  errHist.push(delta);
+  if(errHist.length>240) errHist.shift();
+  const W=errCanvas.width, H=errCanvas.height;
+  ectx.clearRect(0,0,W,H);
+  ectx.strokeStyle='rgba(255,255,255,0.055)'; ectx.lineWidth=1;
+  for(let i=1;i<=4;i++){ const y = H*0.18*i; ectx.beginPath(); ectx.moveTo(0,y); ectx.lineTo(W,y); ectx.stroke(); }
+  const step = W / 239;
+  const getY = v => H - (Math.min(Math.abs(v),800)/800)*H*0.78 - H*0.11;
+  // violent fill
+  ectx.beginPath();
+  errHist.forEach((v,i)=>{ const x=i*step; const y=getY(v); i?ectx.lineTo(x,y):ectx.moveTo(x,y); });
+  ectx.lineTo(W,H*0.89); ectx.lineTo(0,H*0.89); ectx.closePath();
+  const grad = ectx.createLinearGradient(0,0,0,H); 
+  grad.addColorStop(0,'rgba(239,68,68,0.5)'); grad.addColorStop(0.5,'rgba(200,0,0,0.25)'); grad.addColorStop(1,'rgba(239,68,68,0)');
+  ectx.fillStyle = grad; ectx.fill();
+  // line
+  ectx.beginPath();
+  errHist.forEach((v,i)=>{ const x=i*step; const y=getY(v); i?ectx.lineTo(x,y):ectx.moveTo(x,y); });
+  ectx.strokeStyle = isSide ? 'rgba(255,80,80,1)' : 'rgba(239,68,68,0.98)';
+  ectx.lineWidth = 3; ectx.shadowColor='rgba(239,68,68,0.85)'; ectx.shadowBlur = isSide?24:16; ectx.stroke(); ectx.shadowBlur=0;
+  errHist.forEach((v,i)=>{ if(Math.abs(v)>200 && i%8===0){ const x=i*step; const y=getY(v); ectx.beginPath(); ectx.arc(x,y,3,0,7); ectx.fillStyle='rgba(255,140,140,0.95)'; ectx.shadowColor='rgba(255,0,0,0.9)'; ectx.shadowBlur=12; ectx.fill(); ectx.shadowBlur=0; }});
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  if(!paused) time += 0.0022;
+  const prog = time % 1;
+  const pos = curve.getPointAt(prog, new THREE.Vector3());
+  particle.position.copy(pos);
+  const shadowPos = new THREE.Vector3(pos.x, pos.y, -2.38);
+  shadowParticle.position.copy(shadowPos);
+
+  updateTrails(pos, shadowPos);
+
+  dtLine.geometry.setFromPoints([pos, new THREE.Vector3(pos.x, pos.y, -2.39)]);
+  dtLine.computeLineDistances();
+  dtLabel.position.set(pos.x, pos.y, (pos.z -2.39)/2 );
+  dtLabel.material.opacity = 0.4 + 0.6*(Math.abs(pos.z+2.4)/(R*2));
+
+  draw2D(prog);
+
+  // ENERGY CALC
+  const tAngle = prog * turns * Math.PI * 2;
+  const sin2 = Math.sin(tAngle)**2;
+  const e3 = 100;
+  const e2base = 100 * (L*L + R*R*helixK*helixK * sin2) / denom;
+  const deBase = e3 - e2base;
+
+  const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
+  const sideAlign = Math.abs(camDir.z);
+  const isSideView = sideAlign > 0.92 && Math.abs(camera.position.y) < 1.2;
+
+  let displayE2 = e2base;
+  let displayDe = deBase;
+  if(isSideView) displayDe *= 1.6;
+  if(cascadeActive){
+    cascadeTime += 0.016;
+    const boost = 1 + Math.min(cascadeTime,6) * 1.2;
+    displayDe = displayDe * boost;
+    displayE2 = e3 - displayDe;
+    cascadeHint.style.color = `rgba(252,165,165,${Math.min(1, cascadeTime/1.5)})`;
+    cascadeHint.textContent = `korekcie ×${Math.floor(1 + cascadeTime*2.2)} | ΔE: ${displayDe.toFixed(0)}`;
+    if(cascadeTime>7){ cascadeActive=false; cascadeHint.style.color=''; cascadeHint.textContent='korekcie ×1'; }
+  }
+
+  e2dValEl.textContent = displayE2.toFixed(1);
+  deValEl.textContent = displayDe.toFixed(1);
+  bar2dEl.style.width = `${Math.min(Math.max(displayE2,0),150)}%`;
+  const deAbs = Math.min(Math.abs(displayDe),100);
+  barDeEl.style.width = `${deAbs}%`;
+
+  if(displayDe < 0){
+    barDeEl.classList.remove('from-red-600','to-red-400');
+    barDeEl.classList.add('from-red-700','to-red-500');
+  } else {
+    barDeEl.classList.add('from-red-600','to-red-400');
+    barDeEl.classList.remove('from-red-700','to-red-500');
+  }
+
+  // ANXIETY PULSE
+  if(displayDe < -300){
+    deValEl.classList.add('pulse-anxiety');
+    errorPanel.classList.add('shake');
+    errorPanel.style.boxShadow = 'inset 0 0 120px rgba(255,0,0,0.18), 0 0 60px rgba(255,0,0,0.12)';
+  } else {
+    deValEl.classList.remove('pulse-anxiety');
+    errorPanel.classList.remove('shake');
+    errorPanel.style.boxShadow = '';
+  }
+
+  // DRAMATIC WARNING
+  if(displayDe < -80 || displayE2 > 220){
+    breakWarning.style.opacity = '1';
+    breakWarning.style.transform = 'scale(1)';
+    errorPanel.style.backgroundColor = 'rgba(25,3,7,0.92)';
+  } else {
+    breakWarning.style.opacity = '0';
+    breakWarning.style.transform = 'scale(0.94)';
+    errorPanel.style.backgroundColor = '';
+  }
+
+  drawError(displayDe, isSideView);
+
+  controls.autoRotate = autoRotate && !paused;
+  controls.update();
+
+  const aha = document.getElementById('ahaBadge');
+  if(isSideView){
+    aha.style.opacity = '1';
+    bloom.strength = 1.55;
+    errorPanel.classList.add('ring-1','ring-red-500/30');
+    barDeEl.style.filter = 'brightness(1.3) saturate(1.4)';
+  } else {
+    aha.style.opacity = '0';
+    bloom.strength = 1.15;
+    errorPanel.classList.remove('ring-1','ring-red-500/30');
+    barDeEl.style.filter = '';
+  }
+
+  composer.render();
+}
+
+// Controls
+document.getElementById('btnRotate').onclick = ()=>{ autoRotate = !autoRotate; };
+document.getElementById('btnPause').onclick = (e)=>{ paused = !paused; e.currentTarget.innerHTML = paused
+ ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="6 4 20 12 6 20 6 4" class="text-white"/></svg><span class="text-[12px] hidden sm:inline">Pokračovať</span>'
+ : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-white/70"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg><span class="text-[12px] hidden sm:inline">Pauza</span>'; };
+document.getElementById('btnReset').onclick = ()=>{ time=0; trailPos=[]; shadowTrailPos=[]; errHist=[]; };
+document.getElementById('btnSide').onclick = ()=>{
+  autoRotate = false;
+  const start = camera.position.clone(); const end = new THREE.Vector3(0, 0.12, 7.8);
+  const startT = controls.target.clone(); let p=0;
+  const tween = ()=>{ p+=0.02; if(p>=1) return; camera.position.lerpVectors(start,end,1-Math.pow(1-p,3)); controls.target.lerpVectors(startT, new THREE.Vector3(0,0,0),1-Math.pow(1-p,3)); requestAnimationFrame(tween); }; tween();
+};
+document.getElementById('tau').oninput = e => { maxTrail = parseInt(e.target.value); };
+document.getElementById('btnCascade').onclick = ()=>{
+  cascadeActive = true; cascadeTime = 0;
+  patchList.forEach((li,i)=>{
+    setTimeout(()=>{ li.classList.add('active'); li.style.color='rgb(252 165 165)'; }, i*220);
+    setTimeout(()=>{ li.classList.remove('active'); li.style.color=''; }, 3000 + i*150);
+  });
+};
+document.getElementById('btnZoomIn').onclick = ()=>zoom(0.82);
+document.getElementById('btnZoomOut').onclick = ()=>zoom(1.22);
+document.getElementById('btnFullscreen').onclick = async ()=>{
+  try{
+    if(!document.fullscreenElement){ await document.documentElement.requestFullscreen(); }
+    else { await document.exitFullscreen(); }
+  }catch(e){}
+};
+
+view3d.addEventListener('dblclick', ()=> document.getElementById('btnSide').click());
+window.addEventListener('wheel', (e)=>{ if(e.ctrlKey) e.preventDefault(); }, {passive:false});
+</script>
+<script>(function(){document.addEventListener("click",function(e){var a=e.target.closest("[data-product-id]");if(!a)return;e.preventDefault();var pid=a.getAttribute("data-product-id");if(pid)parent.postMessage({type:"ecto-artifact-link-click",productId:pid},"*")})})();</script>
+</body>
+</html>
