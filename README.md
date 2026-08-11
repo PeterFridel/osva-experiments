@@ -9,17 +9,13 @@ Interactive HTML models demonstrating OSVA principles across physics, quantum me
 ### Physics / Solar System
 - **Living Solar System v5** — Full helix model, 8 planets + Moon, 99.6% NASA JPL match
 - **100-Year Simulation** — Century-scale validation, deterministic, reversible
-- **3-Body Simulator** — Interactive N-body with OSVA stabilization
 - **Sun-Earth-Moon** — Three-body helix animation
-- **Real Ratios + Drift** — Real size ratios with live drift
-- **3-Body Comparison** — Hierarchical vs equal mass stability
-- **Mars Prepona** — Earth → Mars in 56.6 days (vs 259 Hohmann), 78% savings
 
 ### Quantum
-- **Stern-Gerlach Deconstruction** — Geometric chaos-to-order channeling
+- **Stern-Gerlach Deconstruction** — Geometric chaos-to-order channeling, reversible coherence
 - **Pure Kinematics** — Clean kinematic particle dynamics
-- **Hitachi 1989** — Tonomura single-electron buildup replication
-- **MIT Emergent Visibility** — Newton Q-force, emergent pattern formation
+- **Hitachi 1989** — Tonomura single-electron buildup replication (biprism, not double-slit)
+- **MIT Emergent Visibility v7** — Newton Q-force, emergent pattern formation, lambda-scan regression
 
 ### Geometry
 - **Helix vs Shadow** — Why 2D projection of 3D helix = apparent chaos
@@ -41,8 +37,3 @@ Physics models validated against NASA JPL Horizons ephemeris data. Source code i
 
 **Peter Fridel** — Independent researcher, Slovakia
 Framework developed 2024–2026
-
-## Related
-
-- [OSVA Research](https://github.com/PeterFridel/osva-research) — Framework documentation
-- [Living Solar System](https://github.com/PeterFridel/living-solar-system) — Original solar system demo
